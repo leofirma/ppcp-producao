@@ -1173,6 +1173,7 @@ footer.ds-rod b{color:var(--txt);font-weight:700}
   if (window.matchMedia){ var mq = matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", rotular); else if (mq.addListener) mq.addListener(rotular); }
 })();
 </script>
+<style id="ds-filtros">.rf{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin:4px 0 10px}.rf label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--mut)}.rf input,.rf select{font:inherit;font-size:13px;font-weight:500;text-transform:none;letter-spacing:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--txt);min-width:0}.rf input:focus,.rf select:focus{outline:2px solid var(--azul2);outline-offset:0}.rf-q input{width:250px}.rf-v input{width:120px}.rf .rf-x{align-self:flex-end;font-size:13px;padding:6px 12px}.rf-r{margin-left:auto;align-self:center;font-size:12px;font-weight:600;color:var(--mut)}@media(max-width:700px){.rf label{flex:1 1 45%}.rf-q{flex-basis:100%!important}.rf-q input,.rf-v input{width:auto}.rf-r{margin-left:0;flex-basis:100%}}</style>
 <style id="ds-contraste">/* contraste 14-12 */.res-tudo{color:var(--txt);font-weight:600}.res-tudo:hover{border-color:var(--azul2)}:root[data-tema="claro"] .vermb,:root[data-tema="claro"] .badge.b-falta,:root[data-tema="claro"] .ad-ruim,:root[data-tema="claro"] .mot,:root[data-tema="claro"] td.verm,:root[data-tema="claro"] .b-falta{color:#9C0006}:root[data-tema="claro"] .verdb,:root[data-tema="claro"] .badge.b-ok,:root[data-tema="claro"] .ad-ok,:root[data-tema="claro"] td.verd,:root[data-tema="claro"] .b-ok{color:#1E5E22}:root[data-tema="claro"]{--mut:#4B5565}@media (prefers-color-scheme: light){:root:not([data-tema="escuro"]) .vermb,:root:not([data-tema="escuro"]) .badge.b-falta,:root:not([data-tema="escuro"]) .ad-ruim,:root:not([data-tema="escuro"]) .mot,:root:not([data-tema="escuro"]) td.verm,:root:not([data-tema="escuro"]) .b-falta{color:#9C0006}:root:not([data-tema="escuro"]) .verdb,:root:not([data-tema="escuro"]) .badge.b-ok,:root:not([data-tema="escuro"]) .ad-ok,:root:not([data-tema="escuro"]) td.verd,:root:not([data-tema="escuro"]) .b-ok{color:#1E5E22}:root:not([data-tema="escuro"]){--mut:#4B5565}}:root[data-tema="escuro"]{--mut:#AEB9CA}:root[data-tema="escuro"] .btn:not(.sec),:root[data-tema="escuro"] .us-btn:not(.sec){background:#2563C9}:root[data-tema="escuro"] .btn:not(.sec):hover,:root[data-tema="escuro"] .us-btn:not(.sec):hover{background:#1F56B0}:root[data-tema="escuro"] .res-tudo{background:var(--card);color:var(--txt);border-color:var(--line)}:root[data-tema="escuro"] .res-bar .t{background:#22304A}@media (prefers-color-scheme: dark){:root:not([data-tema="claro"]){--mut:#AEB9CA}:root:not([data-tema="claro"]) .btn:not(.sec),:root:not([data-tema="claro"]) .us-btn:not(.sec){background:#2563C9}:root:not([data-tema="claro"]) .btn:not(.sec):hover,:root:not([data-tema="claro"]) .us-btn:not(.sec):hover{background:#1F56B0}:root:not([data-tema="claro"]) .res-tudo{background:var(--card);color:var(--txt);border-color:var(--line)}:root:not([data-tema="claro"]) .res-bar .t{background:#22304A}}</style>
 </head>
 <body>
@@ -1830,6 +1831,44 @@ function resCalc(){
             p3: !ult || ult < lim3, p6: !ult || ult < lim6, pa: !ult || ult.slice(0, 4) < ano}; });
   return {tot, cob, it, temSai: !!S, temU: !!(S && S.u)};
 }
+// ---- filtros da tabela "Itens parados" (14/12)
+const RES_F = {q: "", c: "", t: "3", v: ""};
+const rfNorm = s => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const rfValMin = () => { const s = String(RES_F.v || "").replace(/[^\d,\.]/g, ""); const n = parseFloat(s.indexOf(",") >= 0 ? s.replace(/\./g, "").replace(",", ".") : s.replace(/\./g, "")); return isFinite(n) ? n : 0; };
+function rfAtivo(){ return !!(RES_F.q || RES_F.c !== "" || RES_F.t !== "3" || rfValMin() > 0); }
+function resFiltrar(L){
+  const q = rfNorm(RES_F.q).trim(), vm = rfValMin();
+  return L.filter(r => (!q || rfNorm(r.cod + " " + r.desc).indexOf(q) >= 0) && (RES_F.c === "" || String(r.cls) === RES_F.c)
+    && (RES_F.t === "3" || (RES_F.t === "6" ? r.p6 : r.pa)) && (r.val || 0) >= vm);
+}
+function rfResumo(L, P3){ const v = L.reduce((a, r) => a + (r.val || 0), 0); return `${nf(L.length)} de ${nf(P3.length)} itens · ${rs(v, 0)}`; }
+function resFiltroBarra(P3, cls, ano){
+  const cs = [0, 1, 2, 3].filter(k => P3.some(r => r.cls === k));
+  const op = (v, t, s) => `<option value="${v}"${s === v ? " selected" : ""}>${t}</option>`;
+  return `<div class="rf" id="rf">` +
+    `<label class="rf-q">Buscar<input type="search" id="rf-q" placeholder="Código ou nome do item" value="${esc(RES_F.q)}" autocomplete="off"></label>` +
+    `<label>Classe<select id="rf-c">${op("", "Todas", RES_F.c)}${cs.map(k => op(String(k), cls(k), RES_F.c)).join("")}</select></label>` +
+    `<label>Tempo parado<select id="rf-t">${op("3", "3 meses ou mais", RES_F.t)}${op("6", "6 meses ou mais", RES_F.t)}${op("a", "Nenhuma saída em " + esc(ano), RES_F.t)}</select></label>` +
+    `<label class="rf-v">Valor a partir de (R$)<input type="text" id="rf-v" inputmode="decimal" placeholder="0" value="${esc(RES_F.v)}" autocomplete="off"></label>` +
+    `<button type="button" class="res-tudo rf-x" id="rf-x"${rfAtivo() ? "" : " hidden"}>Limpar filtros</button>` +
+    `<span class="rf-r" id="rf-r">${rfResumo(resFiltrar(P3), P3)}</span></div>`;
+}
+function resFiltroLigar(P3, cols){
+  const T = $("res-par-t"); if (!T || !$("rf")) return;
+  const ligarTudo = () => T.querySelectorAll("button.res-tudo").forEach(b => b.addEventListener("click", () => { RES_TUDO[b.dataset.k] = !RES_TUDO[b.dataset.k]; upd(); }));
+  const upd = () => {
+    const L = resFiltrar(P3);
+    T.innerHTML = L.length ? resTab(L, cols, "par") : `<p class="nota">Nenhum item parado com esses filtros.</p>`;
+    $("rf-r").textContent = rfResumo(L, P3); $("rf-x").hidden = !rfAtivo(); ligarTudo();
+  };
+  let tm = null;
+  $("rf-q").addEventListener("input", e => { RES_F.q = e.target.value; clearTimeout(tm); tm = setTimeout(upd, 150); });
+  $("rf-v").addEventListener("input", e => { RES_F.v = e.target.value; clearTimeout(tm); tm = setTimeout(upd, 250); });
+  $("rf-c").addEventListener("change", e => { RES_F.c = e.target.value; upd(); });
+  $("rf-t").addEventListener("change", e => { RES_F.t = e.target.value; upd(); });
+  $("rf-x").addEventListener("click", () => { RES_F.q = ""; RES_F.c = ""; RES_F.t = "3"; RES_F.v = ""; $("rf-q").value = ""; $("rf-c").value = ""; $("rf-t").value = "3"; $("rf-v").value = ""; upd(); });
+  ligarTudo();
+}
 function resTab(L, cols, chave){
   const mostra = RES_TUDO[chave] ? L : L.slice(0, 15);
   let t = `<div class="tw"><table class="pr"><thead><tr>${cols.map(c => `<th${c[2] ? ' class="l"' : ""}>${c[0]}</th>`).join("")}</tr></thead><tbody>`;
@@ -1880,11 +1919,13 @@ function desenharRes(){
   c4 += `</div>`;
   const pc3 = [0, 1, 2, 3].map(k => [k, P3.filter(r => r.cls === k).reduce((a, r) => a + r.val, 0)]).sort((a, b) => b[1] - a[1]), mx3 = Math.max(1, ...pc3.map(x => x[1]));
   c4 += `<div class="chart cp-g"><h3>Parado há 3 meses ou mais, por classe</h3>` + pc3.map(([k, v]) => `<div class="res-bar"><span class="l">${cls(k)}</span><span class="t"><i style="width:${(100 * v / mx3).toFixed(1)}%"></i></span><span class="v"><b>${rsk(v)}</b> ${pt(v)}</span></div>`).join("") + `</div>`;
-  c4 += `<h3 class="res-h">Itens parados (sem saída há 3 meses ou mais)</h3>` + resTab(P3, [["Código", r => esc(r.cod), 1], ["Item", r => esc(r.desc), 1], ["Classe", r => cls(r.cls), 1], ["Saldo", r => nf(r.saldo)], ["Valor", r => rs(r.val, 0)], ["Última saída", r => r.ult ? curto(r.ult) : "nenhuma em " + (D.mes_atual || "").slice(0, 4)]], "par");
+  const PCOLS = [["Código", r => esc(r.cod), 1], ["Item", r => esc(r.desc), 1], ["Classe", r => cls(r.cls), 1], ["Saldo", r => nf(r.saldo)], ["Valor", r => rs(r.val, 0)], ["Última saída", r => r.ult ? curto(r.ult) : "nenhuma em " + (D.mes_atual || "").slice(0, 4)]];
+  c4 += `<h3 class="res-h">Itens parados (sem saída há 3 meses ou mais)</h3>` + resFiltroBarra(P3, cls, (D.mes_atual || "").slice(0, 4)) + `<div id="res-par-t">` + resTab(resFiltrar(P3), PCOLS, "par") + `</div>`;
   c4 += `<p class="nota"><b>Como é calculado.</b> Item com saldo hoje (valor = saldo × custo médio) e sem nenhuma saída no relatório de saídas (movimentações) no mês atual e nos ${3} meses anteriores (ou 6, ou no ano). Só insumos; produtos acabados fora.</p>`;
   h += sec("Estoque parado (sem saída)", c4);
   Z.innerHTML = h;
   Z.querySelectorAll("button.res-tudo").forEach(b => b.addEventListener("click", () => { RES_TUDO[b.dataset.k] = !RES_TUDO[b.dataset.k]; desenharRes(); }));
+  resFiltroLigar(P3, PCOLS);
 }
 
 
