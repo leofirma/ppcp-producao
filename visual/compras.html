@@ -1189,6 +1189,7 @@ header.topo .lg-quem{white-space:nowrap}
 </style>
 <style id="ds-inf-top">.inf-top-h{font-size:15px;margin:18px 0 6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.inf-top-h small{color:var(--mut);font-weight:400}.inf-top-h .up{color:#C00000}.inf-top-h .dn{color:#1E7B34}table.inf-top td small{display:block}</style>
 <style id="ds-min">.min-btn{font:inherit;font-size:12px;font-weight:600;margin-left:auto;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mut);cursor:pointer;white-space:nowrap;vertical-align:middle}.min-btn:hover{color:var(--txt)}h2 .min-btn{margin-left:10px}h3.res-h .min-btn{margin-left:10px}.min-w[hidden]{display:none!important}@media print{.min-btn{display:none}}</style>
+<style id="ds-giro">.gi-sel{display:flex;justify-content:flex-end;margin:4px 0 10px}.gi-sel label{font-size:13px;color:var(--mut);font-weight:600}.gi-sel select,.gi-fil select,.gi-fil input{font:inherit;font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--txt);margin-left:6px}.gi-fil{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.gi-fil input{margin-left:0;min-width:220px}.gi-res{font-size:12.5px;color:var(--mut)}table.gi-mm th.sel,table.gi-mm td.sel{background:color-mix(in srgb,var(--azul2) 12%,transparent);font-weight:700}#giro rect.b.sel{stroke:var(--txt);stroke-width:2}table.gi-mm tr.tot td.sel{background:#2E5A8C;color:#fff}.gi-fil input,.gi-fil select{width:auto;flex:0 1 auto}.gi-fil input{flex:1 1 220px;max-width:340px}@media(min-width:0px){nav.abas .rot{display:none}nav.abas .wrap{overflow-x:auto;scrollbar-width:none}nav.abas .wrap::-webkit-scrollbar{display:none}nav.abas button[data-aba]{flex:0 0 auto}nav.abas button.sair{position:sticky;right:0;margin-left:auto;flex:0 0 auto;box-shadow:-10px 0 8px -2px var(--card)}}@media(min-width:561px){nav.abas button[data-aba]{padding-left:9px;padding-right:9px;font-size:13.5px}}</style>
 </head>
 <body>
 <header class="topo"><div class="wrap">
@@ -1203,6 +1204,7 @@ header.topo .lg-quem{white-space:nowrap}
   <button data-aba="prz" aria-selected="false">Prazo de pagamento</button>
   <button data-aba="cx" aria-selected="false">Capital financiado</button>
   <button data-aba="res" aria-selected="false">Resultados do PCP</button>
+  <button data-aba="giro" aria-selected="false">Giro do estoque</button>
   <span class="rot" id="rot-fonte"></span>
   <button type="button" class="sair" id="sair" title="Sair: a página Compras volta a pedir a senha neste aparelho">Sair</button>
 </div></nav>
@@ -1214,6 +1216,7 @@ header.topo .lg-quem{white-space:nowrap}
   <div id="prz" hidden></div>
   <div id="cx" hidden></div>
   <div id="res" hidden></div>
+  <div id="giro" hidden></div>
 </div></main>
 <footer class="ds-rod"><div class="wrap"><span><b>SGM Indústria de Cosméticos</b> · PPCP</span><span>Uso interno · informação confidencial</span></div></footer>
 <script>
@@ -1246,7 +1249,7 @@ let ABA = "est";
 document.querySelectorAll("nav.abas button[data-aba]").forEach(b => b.addEventListener("click", () => {
   ABA = b.dataset.aba;
   document.querySelectorAll("nav.abas button[data-aba]").forEach(x => x.setAttribute("aria-selected", x === b ? "true" : "false"));
-  ["est","inf","ent","kg","prz","cx","res"].forEach(id => { $(id).hidden = id !== ABA; if (id !== ABA) $(id).innerHTML = ""; });
+  ["est","inf","ent","kg","prz","cx","res","giro"].forEach(id => { $(id).hidden = id !== ABA; if (id !== ABA) $(id).innerHTML = ""; });
   desenhar(); window.scrollTo({top: 0});
 }));
 
@@ -1649,7 +1652,7 @@ function motivosKg(){
   if (ajud.length){
     h += `<p class="nota" style="margin-top:10px"><b>O que ajudou a baixar:</b> ${x.ef_kg < 0 ? `produção maior (${rk(x.ef_kg)}/kg); ` : ""}${x.desce.map(r => `${esc(r[1] || r[0])} (${rk(r[3])}/kg)`).join("; ")}.</p>`;
   }
-  h += `<p class="nota">Conta: R$ por kg = estoque ÷ kg. A variação é dividida em <b>produção</b> (o estoque de antes dividido pelo kg de agora e pelo de antes) e <b>estoque</b> (quanto cada insumo mudou em R$, dividido pelo kg de agora). Em cada insumo, "estoque maior" = mais quantidade (pelo custo de antes) e "custo maior" = o resto. Meses estimados usam o custo corrigido pela inflação; quando um mês é estimado e o outro é foto real do estoque, parte do "custo maior/menor" vem da estimativa.</p>`;
+  h += `<p class="nota">Conta: R$ por kg = estoque médio ((fim do mês + fim do mês anterior) ÷ 2, por insumo e no total) ÷ kg. A variação é dividida em <b>produção</b> (o estoque de antes dividido pelo kg de agora e pelo de antes) e <b>estoque</b> (quanto cada insumo mudou em R$, dividido pelo kg de agora). Em cada insumo, "estoque maior" = mais quantidade (pelo custo de antes) e "custo maior" = o resto. Meses estimados usam o custo corrigido pela inflação; quando um mês é estimado e o outro é foto real do estoque, parte do "custo maior/menor" vem da estimativa.</p>`;
   return h;
 }
 function desenharKg(){
@@ -2002,7 +2005,79 @@ function desenharRes(){
 }
 
 
-function desenhar(){ ({est: desenharEst, inf: desenharInf, ent: desenharEnt, kg: desenharKg, prz: desenharPrz, cx: desenharCx, res: desenharRes})[ABA](); }
+// ---------------------------------------------------------------- 8) Giro do estoque (Leonardo, 15/12)
+//  giro do mês (em meses) = estoque médio NET ((fim do mês + fim do mês anterior) ÷ 2) ÷ consumo NET do mês
+//  dados no D.giro (calculado no ppcp.py): itens [cod, desc, classe, [[estoque médio, consumo] por mês ou null], sem NET]
+let GIRO_MES = null, GIRO_CL = -1, GIRO_Q = "", GIRO_TUDO = false, GIRO_ORD = "em";
+const dd = v => { const n = Math.round(v); return nf(n) + (n === 1 ? " dia" : " dias"); };
+const gm = v => v == null || !isFinite(v) ? "—" : nf(v, 1) + (Math.abs(v - 1) < 0.05 ? " mês" : " meses");
+function giroCalc(){
+  const G = D.giro, M = G.meses, n = M.length;
+  const cls = [0, 1, 2, 3].map(() => M.map(() => [0, 0])), tot = M.map(() => [0, 0]);
+  G.itens.forEach(x => x[3].forEach((v, j) => { if (!v) return; cls[x[2]][j][0] += v[0]; cls[x[2]][j][1] += v[1]; tot[j][0] += v[0]; tot[j][1] += v[1]; }));
+  const g = p => p[1] > 0 ? p[0] / p[1] : null;
+  return {M, n, cls, tot, g};
+}
+function desenharGiro(){
+  const Z = $("giro"), G = D.giro;
+  if (!G || !G.meses || !G.meses.length){ Z.innerHTML = pend(`<b>Faltam dados.</b> O giro usa o estoque do fim de cada mês (aba R$ estoque ÷ kg) e o relatório de saídas de insumos (aba Entradas). Ele aparece quando o programa do PC rodar com a versão nova.`); return; }
+  const R = giroCalc(), M = R.M, par = m => m === G.atual;
+  if (GIRO_MES == null || M.indexOf(GIRO_MES) < 0){ const f = M.filter(m => !par(m)); GIRO_MES = f.length ? f[f.length - 1] : M[M.length - 1]; }
+  const j = M.indexOf(GIRO_MES), ja = j - 1, nmCl = k => k === 0 ? "Matéria-prima" : esc((CL[k] || "").charAt(0) + (CL[k] || "").slice(1).toLowerCase());
+  const tagP = m => par(m) ? ` <span class="tag">parcial</span>` : "";
+  let h = `<div class="gi-sel"><label>Mês <select id="gi-mes">${M.slice().reverse().map(m => `<option value="${m}"${m === GIRO_MES ? " selected" : ""}>${nomeMes(m)}${par(m) ? " (parcial)" : ""}</option>`).join("")}</select></label></div>`;
+  // 1) geral
+  const gt = R.g(R.tot[j]), ga = ja >= 0 ? R.g(R.tot[ja]) : null, va = gt != null && ga ? gt / ga - 1 : null;
+  let c = `<div class="kpis cp gi">`;
+  c += kpi(`Giro geral · ${nomeMes(GIRO_MES)}${par(GIRO_MES) ? " (parcial)" : ""}`, gm(gt), gt != null ? `≈ ${nf(gt * 30)} dias de consumo em estoque` : "sem consumo no mês", "#1F3864");
+  c += kpi("Estoque médio NET", rsk(R.tot[j][0]), G.sem_ant.indexOf(GIRO_MES) >= 0 ? "só o fim do mês (falta o mês anterior)" : `(fim de ${curto(GIRO_MES)} + fim de ${ja >= 0 ? curto(M[ja]) : "mês anterior"}) ÷ 2`, "#2F75B5");
+  c += kpi("Consumo NET do mês", rsk(R.tot[j][1]), par(GIRO_MES) ? `saídas até ${esc(G.ate)}, levadas ao mês inteiro` : "saídas de insumos do mês", "#C55A11");
+  c += kpi(ja >= 0 ? `Variação contra ${curto(M[ja])}` : "Variação", va == null ? "—" : pc(va), va == null ? "" : va < 0 ? `${dd(Math.abs(gt - ga) * 30)} de consumo a menos em estoque (melhor)` : `${dd((gt - ga) * 30)} de consumo a mais em estoque`, va == null ? "#5f6b7a" : va < 0 ? "#2E7D32" : "#C00000");
+  c += `</div>`;
+  { const W = 1040, H = 270, b = 46, t = 30, esq = 20, bw = (W - esq) / M.length; let mx = 0.5; M.forEach((m, i) => { const v = R.g(R.tot[i]); if (v) mx = Math.max(mx, v * 1.15); });
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Giro geral do estoque em meses">`;
+    M.forEach((m, i) => { const v = R.g(R.tot[i]), x = esq + i * bw + bw * 0.2, w = bw * 0.6;
+      if (v != null){ const hh = (H - t - b) * v / mx, y = H - b - hh;
+        s += `<rect class="b${par(m) ? " par" : ""}${m === GIRO_MES ? " sel" : ""}" data-m="${m}" x="${x}" y="${y}" width="${w}" height="${hh}" rx="3" style="cursor:pointer"><title>${nomeMes(m)}: ${gm(v)} · estoque médio ${rs(R.tot[i][0], 0)} ÷ consumo ${rs(R.tot[i][1], 0)}</title></rect><text class="vl" x="${x + w / 2}" y="${y - 5}" text-anchor="middle">${nf(v, 1)}</text>`; }
+      s += `<text x="${x + w / 2}" y="${H - 26}" text-anchor="middle">${curto(m)}</text><text x="${x + w / 2}" y="${H - 10}" text-anchor="middle" class="sm">${par(m) ? "parcial" : ""}</text>`; });
+    s += `</svg>`;
+    c += `<div class="chart cp-g"><h3>Giro geral em meses de estoque · menor = estoque gira mais rápido · clique num mês para ver o detalhe</h3><div class="tw">${s}</div></div>`; }
+  h += sec("Giro do estoque de insumos · geral", c);
+  // 2) por agrupamento
+  let t = `<div class="tw"><table class="pr"><thead><tr><th class="l">Agrupamento</th><th>Estoque médio NET</th><th>Consumo NET</th><th>Giro<br><small>${curto(GIRO_MES)}</small></th><th>Giro<br><small>${ja >= 0 ? curto(M[ja]) : "anterior"}</small></th><th>% do estoque</th></tr></thead><tbody>`;
+  [0, 1, 2, 3].forEach((k, i) => { const p = R.cls[k][j]; t += `<tr${i % 2 ? ' class="zeb"' : ""}><td class="l">${dot(k)}<b>${nmCl(k)}</b></td><td>${rs(p[0], 0)}</td><td>${rs(p[1], 0)}</td><td><b>${gm(R.g(p))}</b></td><td>${ja >= 0 ? gm(R.g(R.cls[k][ja])) : "—"}</td><td>${R.tot[j][0] ? nf(100 * p[0] / R.tot[j][0], 1) + "%" : "—"}</td></tr>`; });
+  t += `<tr class="tot"><td class="l">Geral</td><td>${rs(R.tot[j][0], 0)}</td><td>${rs(R.tot[j][1], 0)}</td><td><b>${gm(gt)}</b></td><td>${gm(ga)}</td><td>100%</td></tr></tbody></table></div>`;
+  t += `<h3 class="res-h">Mês a mês (giro em meses)</h3><div class="tw"><table class="pr gi-mm"><thead><tr><th class="l">Agrupamento</th>${M.map(m => `<th${m === GIRO_MES ? ' class="sel"' : ""}>${curto(m)}${par(m) ? "<br><small>parcial</small>" : ""}</th>`).join("")}</tr></thead><tbody>`;
+  [0, 1, 2, 3].forEach((k, i) => t += `<tr${i % 2 ? ' class="zeb"' : ""}><td class="l">${dot(k)}${nmCl(k)}</td>${M.map((m, q) => `<td${m === GIRO_MES ? ' class="sel"' : ""}>${R.g(R.cls[k][q]) == null ? "—" : nf(R.g(R.cls[k][q]), 1)}</td>`).join("")}</tr>`);
+  t += `<tr class="tot"><td class="l">Geral</td>${M.map((m, q) => `<td${m === GIRO_MES ? ' class="sel"' : ""}>${R.g(R.tot[q]) == null ? "—" : nf(R.g(R.tot[q]), 1)}</td>`).join("")}</tr></tbody></table></div>`;
+  h += sec(`Giro por agrupamento · ${nomeMes(GIRO_MES)}${tagP(GIRO_MES)}`, t);
+  // 3) por item
+  const q = norm(GIRO_Q).split(/\s+/).filter(Boolean);
+  let L = G.itens.map(x => { const p = x[3][j], a = ja >= 0 ? x[3][ja] : null; return {cod: x[0], desc: x[1], cls: x[2], sn: x[4], em: p ? p[0] : 0, co: p ? p[1] : 0, g: p && p[1] > 0 ? p[0] / p[1] : null, ga: a && a[1] > 0 ? a[0] / a[1] : null}; })
+    .filter(r => (r.em > 0 || r.co > 0) && (GIRO_CL < 0 || r.cls === GIRO_CL) && q.every(p => norm(r.cod + " " + r.desc).includes(p)));
+  const ordF = {em: (a, b) => b.em - a.em, co: (a, b) => b.co - a.co, g: (a, b) => (b.g == null ? 1e9 : b.g) - (a.g == null ? 1e9 : a.g), gm: (a, b) => (a.g == null ? 1e9 : a.g) - (b.g == null ? 1e9 : b.g)};
+  L.sort(ordF[GIRO_ORD] || ordF.em);
+  const sem = L.filter(r => r.g == null && r.em > 0), vSem = sem.reduce((a, r) => a + r.em, 0);
+  let ti = `<div class="gi-fil"><input id="gi-q" type="search" placeholder="Buscar código ou nome" value="${esc(GIRO_Q)}"><select id="gi-cl"><option value="-1">Todos os agrupamentos</option>${[0, 1, 2, 3].map(k => `<option value="${k}"${GIRO_CL === k ? " selected" : ""}>${nmCl(k)}</option>`).join("")}</select>` +
+    `<select id="gi-ord">${[["em", "Maior estoque médio"], ["co", "Maior consumo"], ["g", "Maior giro (mais meses parados)"], ["gm", "Menor giro"]].map(([v, r]) => `<option value="${v}"${GIRO_ORD === v ? " selected" : ""}>${r}</option>`).join("")}</select>` +
+    `<span class="gi-res">${nf(L.length)} itens · estoque médio ${rsk(L.reduce((a, r) => a + r.em, 0))}${sem.length ? ` · ${nf(sem.length)} sem consumo no mês (${rsk(vSem)})` : ""}</span></div>`;
+  const most = GIRO_TUDO ? L : L.slice(0, 50);
+  ti += `<div class="tw"><table class="pr"><thead><tr><th class="l">Código</th><th class="l">Item</th><th class="l">Agrupamento</th><th>Estoque médio NET</th><th>Consumo NET</th><th>Giro<br><small>${curto(GIRO_MES)}</small></th><th>Giro<br><small>${ja >= 0 ? curto(M[ja]) : "anterior"}</small></th></tr></thead><tbody>`;
+  most.forEach((r, i) => ti += `<tr${i % 2 ? ' class="zeb"' : ""}><td class="l">${esc(r.cod)}</td><td class="l">${esc(r.desc)}${r.sn ? ' <span class="tag" title="Item sem custo NET: valor pelo custo médio">sem NET</span>' : ""}</td><td class="l">${nmCl(r.cls)}</td><td>${rs(r.em, 0)}</td><td>${rs(r.co, 0)}</td><td><b>${r.g == null ? (r.em > 0 ? "sem consumo" : "—") : gm(r.g)}</b></td><td>${r.ga == null ? "—" : gm(r.ga)}</td></tr>`);
+  ti += `</tbody></table></div>`;
+  if (L.length > 50) ti += `<p class="nota"><button type="button" class="res-tudo" id="gi-tudo">${GIRO_TUDO ? "Mostrar só os 50 primeiros" : `Mostrar todos os ${nf(L.length)} itens`}</button></p>`;
+  h += sec(`Giro por item · ${nomeMes(GIRO_MES)}${tagP(GIRO_MES)}`, ti);
+  h += `<p class="nota"><b>Como é calculado.</b> <b>Giro do mês</b> (em meses) = estoque médio NET ÷ consumo NET do mês: quantos meses de consumo o estoque cobre (menor = estoque gira mais rápido). <b>Estoque médio</b> = (estoque do fim do mês + estoque do fim do mês anterior) ÷ 2${G.sem_ant.length ? `; em ${G.sem_ant.map(curto).join(", ")} não há o mês anterior e entra só o fim do mês` : ""}. <b>Consumo</b> = saídas de insumos do mês (relatório ${esc(G.fonte_sai || "de saídas")}). <b>NET</b> = custo unitário sem impostos (custo proj. do relatório de custo médio); estoque e consumo do mesmo mês usam o mesmo NET: o de hoje no mês atual e, nos meses passados, o NET de hoje corrigido pela inflação até aquele mês (mesma regra da aba R$ estoque ÷ kg)${G.n_sem_net ? `; ${nf(G.n_sem_net)} item(ns) sem NET usam o custo médio (marca <span class="tag">sem NET</span>)` : ""}. ${G.atual ? `${nomeMes(G.atual)} é parcial: consumo até ${esc(G.ate)} levado ao mês inteiro pelos dias corridos (× ${nf(G.fator, 2)}) e estoque de hoje.` : ""} Estoque = saldo total (matriz + distribuidora), o mesmo da aba R$ estoque ÷ kg. Só insumos (matéria-prima, embalagens, caixas, rótulos); fora produtos acabados, PAs cadastrados como MP, águas filtradas e ITENS DIVERSOS. Item sem consumo no mês aparece como "sem consumo" e o estoque dele entra no giro do agrupamento e no geral.</p>`;
+  Z.innerHTML = h;
+  const re = () => desenharGiro();
+  $("gi-mes").addEventListener("change", e => { GIRO_MES = e.target.value; re(); });
+  Z.querySelectorAll("rect[data-m]").forEach(r => r.addEventListener("click", () => { GIRO_MES = r.dataset.m; re(); }));
+  $("gi-cl").addEventListener("change", e => { GIRO_CL = +e.target.value; re(); });
+  $("gi-ord").addEventListener("change", e => { GIRO_ORD = e.target.value; re(); });
+  const qi = $("gi-q"); qi.addEventListener("input", () => { GIRO_Q = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { re(); const n = $("gi-q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); });
+  const tb = $("gi-tudo"); if (tb) tb.addEventListener("click", () => { GIRO_TUDO = !GIRO_TUDO; re(); });
+}
+function desenhar(){ ({est: desenharEst, inf: desenharInf, ent: desenharEnt, kg: desenharKg, prz: desenharPrz, cx: desenharCx, res: desenharRes, giro: desenharGiro})[ABA](); }
 desenhar();
 window.PPCP_COMP = {D};
 })();
