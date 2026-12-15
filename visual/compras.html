@@ -1827,7 +1827,10 @@ let RES_TUDO = {par: false, cob: false};
 const resMesMenos = (m, n) => { let a = +m.slice(0, 4), k = +m.slice(5) - n; while (k < 1){ k += 12; a--; } return a + "-" + String(k).padStart(2, "0"); };
 function resCalc(){
   const E = ((D.est || {}).itens || []).filter(e => (e[3] || 0) > 0 && e[5]), fora = E.filter(e => RES_FORA.has(e[0])).reduce((a, e) => a + e[5], 0);
-  const I = E.filter(e => !RES_FORA.has(e[0])), tot = I.reduce((a, e) => a + e[5], 0);
+  // 15/12: com o relatório de saldo só da MATRIZ (001), os itens usam o saldo da matriz (valor = saldo da matriz × custo unitário do item)
+  const SM = D.res_m && D.res_m.s ? D.res_m.s : null;
+  const I = E.filter(e => !RES_FORA.has(e[0])).map(e => { if (!SM || SM[e[0]] == null) return e; const q = Math.max(0, Math.min(e[3], SM[e[0]])), u = e[3] ? e[5] / e[3] : 0; return [e[0], e[1], e[2], q, e[4], q * u].concat(e.slice(6)); }).filter(e => e[3] > 0 && e[5] > 0);
+  const tot = I.reduce((a, e) => a + e[5], 0);
   const S = (D.ent || {}).sai, K = (D.kg || {}).meses || [], atual = D.mes_atual || "";
   const per = S && S.periodo ? (S.periodo.match(/(\d{2})\/(\d{2})\/(\d{4})\s*$/) || []) : [];
   const fimSai = per.length ? per[3] + "-" + per[2] : null, diaSai = per.length ? +per[1] : null;
@@ -1935,13 +1938,13 @@ function desenharRes(){
   c4 += kpi("Sem saída há 3 meses ou mais", rsk(v3), `${nf(P3.length)} itens · ${pt(v3)} do estoque de insumos`, "#C00000");
   c4 += kpi("Sem saída há 6 meses ou mais", rsk(v6), `${nf(P6.length)} itens · ${pt(v6)}`, "#C55A11");
   c4 += kpi(`Sem nenhuma saída em ${(D.mes_atual || "").slice(0, 4)}`, rsk(va), `${nf(PA.length)} itens · ${pt(va)}`, "#5b6b82");
-  c4 += kpi("Estoque total de insumos", rsk(R.tot), `hoje · saldo × custo médio`, "#1F3864");
+  c4 += kpi(D.res_m ? "Estoque de insumos na matriz" : "Estoque total de insumos", rsk(R.tot), D.res_m ? `só a 001 · saldo de ${esc(D.res_m.data || "hoje")} × custo médio` : `hoje · saldo × custo médio`, "#1F3864");
   c4 += `</div>`;
   const pc3 = [0, 1, 2, 3].map(k => [k, P3.filter(r => r.cls === k).reduce((a, r) => a + r.val, 0)]).sort((a, b) => b[1] - a[1]), mx3 = Math.max(1, ...pc3.map(x => x[1]));
   c4 += `<div class="chart cp-g"><h3>Parado há 3 meses ou mais, por classe</h3>` + pc3.map(([k, v]) => `<div class="res-bar"><span class="l">${cls(k)}</span><span class="t"><i style="width:${(100 * v / mx3).toFixed(1)}%"></i></span><span class="v"><b>${rsk(v)}</b> ${pt(v)}</span></div>`).join("") + `</div>`;
   const PCOLS = [["Código", r => esc(r.cod), 1], ["Item", r => esc(r.desc), 1], ["Classe", r => cls(r.cls), 1], ["Destino", r => resDest(r.dest), 1], ["Saldo", r => nf(r.saldo)], ["Valor", r => rs(r.val, 0)], ["Última saída", r => r.ult ? curto(r.ult) : "nenhuma em " + (D.mes_atual || "").slice(0, 4)]];
   c4 += `<h3 class="res-h">Itens parados (sem saída há 3 meses ou mais)</h3>` + resFiltroBarra(P3, cls, (D.mes_atual || "").slice(0, 4)) + `<div id="res-par-t">` + resTab(resFiltrar(P3), PCOLS, "par") + `</div>`;
-  c4 += `<p class="nota"><b>Como é calculado.</b> Item com saldo hoje (valor = saldo × custo médio) e sem nenhuma saída no relatório de saídas (movimentações) no mês atual e nos ${3} meses anteriores (ou 6, ou no ano). Só insumos; produtos acabados fora.${D.res_d ? " <b>Destino</b>: para onde vão os produtos acabados que usam o insumo (ficha técnica, passando pelos concentrados), pelas vendas dos últimos 12 meses: só mercado interno, só exportação ou os dois; sem venda 12m = os produtos que usam o insumo não venderam nos últimos 12 meses; sem ficha técnica = nenhum produto usa o insumo hoje." : ""} A lista abre com os itens que somam 80% do valor parado.</p>`;
+  c4 += `<p class="nota"><b>Como é calculado.</b> Item com saldo hoje (valor = saldo × custo médio) e sem nenhuma saída no relatório de saídas (movimentações) no mês atual e nos ${3} meses anteriores (ou 6, ou no ano). Só insumos; produtos acabados fora.${D.res_d ? " <b>Destino</b>: para onde vão os produtos acabados que usam o insumo (ficha técnica, passando pelos concentrados), pelas vendas dos últimos 12 meses: só mercado interno, só exportação ou os dois; sem venda 12m = os produtos que usam o insumo não venderam nos últimos 12 meses; sem ficha técnica = nenhum produto usa o insumo hoje." : ""} A lista abre com os itens que somam 80% do valor parado.${D.res_m ? ` Saldo só da matriz (001-SGM), do relatório ${esc(D.res_m.arq)}: o que está na distribuidora (002) não entra, porque as saídas são só da matriz.` : ""}</p>`;
   h += sec("Estoque parado (sem saída)", c4);
   Z.innerHTML = h;
   Z.querySelectorAll("button.res-tudo").forEach(b => b.addEventListener("click", () => { RES_TUDO[b.dataset.k] = !RES_TUDO[b.dataset.k]; desenharRes(); }));
