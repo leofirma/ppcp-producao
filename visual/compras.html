@@ -1754,10 +1754,10 @@ function desenharPrz(){
     s += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${curto(m)}</text>`; });
   s += `</svg>`;
   let c = `<div class="chart cp-g"><h3>Prazo médio dos boletos por mês, em dias (${rot})</h3><div class="tw">${s}</div>${PRZ_PCT < 100 ? `<div class="leg"><span><span class="cl-dot" style="background:var(--azul2)"></span>${rot}</span><span>${dot(2)}todos os boletos</span></div>` : ""}</div>`;
-  c += `<div class="tw"><table class="pr"><thead><tr><th class="l">Mês</th><th>Prazo médio<br><small>${rot}</small></th><th>Prazo médio<br><small>todos os boletos</small></th><th>Boletos na média</th><th>Valor na média</th><th>Valor dos boletos</th><th>Tirados<br><small>do cálculo</small></th></tr></thead><tbody>`;
+  c += `<div class="tw"><table class="pr"><thead><tr><th class="l">Mês</th><th>Prazo médio<br><small>${rot}</small></th><th>Prazo médio<br><small>todos os boletos</small></th></tr></thead><tbody>`;
   ms.slice().reverse().forEach((m, i) => { const r = R[m];
-    c += `<tr class="clk${i % 2 ? " zeb" : ""}${m === PRZ_MES ? " sel" : ""}" data-mes="${m}"><td class="l"><b>${m === PRZ_MES ? "▾ " : "▸ "}${nomeMes(m)}</b>${m === atual ? ' <span class="tag">em andamento</span>' : ""}</td><td><b>${dias(r.pm)}</b></td><td>${dias(r.pmAll)}</td><td>${nf(r.n)} de ${nf(r.nDentro)}</td><td>${rs(r.vSel, 0)}<small>${r.vTot ? nf(100 * r.vSel / r.vTot, 0) + "% do valor" : ""}</small></td><td>${rs(r.vBol, 0)}</td><td>${r.nFora ? nf(r.nFora) : "—"}</td></tr>`; });
-  c += `<tr class="tot"><td class="l">Período</td><td>${vAno ? dias(sAno / vAno) : "—"}</td><td>${(() => { let a = 0, v = 0; ms.forEach(m => { a += R[m].spAll; v += R[m].vTot; }); return v ? dias(a / v) : "—"; })()}</td><td>${nf(ms.reduce((a, m) => a + R[m].n, 0))} de ${nf(ms.reduce((a, m) => a + R[m].nDentro, 0))}</td><td>${rs(vAno, 0)}</td><td>${rs(ms.reduce((a, m) => a + R[m].vBol, 0), 0)}</td><td>${nf(ms.reduce((a, m) => a + R[m].nFora, 0))}</td></tr>`;
+    c += `<tr class="clk${i % 2 ? " zeb" : ""}${m === PRZ_MES ? " sel" : ""}" data-mes="${m}"><td class="l"><b>${m === PRZ_MES ? "▾ " : "▸ "}${nomeMes(m)}</b>${m === atual ? ' <span class="tag">em andamento</span>' : ""}</td><td><b>${dias(r.pm)}</b></td><td>${dias(r.pmAll)}</td></tr>`; });
+  c += `<tr class="tot"><td class="l">Período</td><td>${vAno ? dias(sAno / vAno) : "—"}</td><td>${(() => { let a = 0, v = 0; ms.forEach(m => { a += R[m].spAll; v += R[m].vTot; }); return v ? dias(a / v) : "—"; })()}</td></tr>`;
   c += `</tbody></table></div><p class="nota"><b>Toque no mês</b> para ver os boletos dele e tirar do cálculo um prazo que não deveria entrar (ex.: acordo).</p>`;
   h += sec(`Prazo médio de pagamento mês a mês · ${esc(P.periodo || "")}`, c);
   // detalhe do mês
