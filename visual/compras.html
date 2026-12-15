@@ -2056,7 +2056,7 @@ function clonar(sec){
 }
 // Impressão: "comprimida" (tudo, reduzido para caber em 1 folha), "simplificada" (só o principal, em 1 folha) ou "completa" (tamanho normal)
 var MM = 96 / 25.4, FOLHA = {r: [190 * MM, 277 * MM], p: [277 * MM, 190 * MM]};  // A4 menos 10 mm de margem
-var MAX_LIN = 25, MAX_CART = 12, GRAF_H = 220;
+var MAX_LIN = 25, MAX_CART = 12, GRAF_H = 220, ZMAX = 1.25;   // em 1 folha pode até aumentar a letra
 function simplificar(c){
   c.querySelectorAll("p.nota, .nota, .legenda, .leg, .pv-leg, .pr-bar, .cp-chips, .acoes, .mais-btn, .rf, .res-tudo, .fo-senha, .pr-alerta, .vazio, button, label, input, select").forEach(function(x){ x.remove(); });
   c.querySelectorAll("td small, th small").forEach(function(x){ var p = x.previousSibling; if (p && p.nodeName === "BR") p.remove(); x.remove(); });
@@ -2087,7 +2087,7 @@ function larguraReal(cont){
   return mx;
 }
 function caber(d, f){
-  // folha deitada e o zoom que deixam o módulo maior, cabendo em 1 folha.
+  // folha deitada e a escala que deixam o módulo maior, cabendo em 1 folha.
   // A moldura fica com a largura da folha para as regras de tela pequena valerem igual à impressão.
   var cont = d.querySelector(".ds-imp-cont"), melhor = null;
   ["p"].forEach(function(o){   // sempre folha deitada (pedido do Leonardo 15/12: em pé cortava as tabelas largas)
@@ -2095,26 +2095,19 @@ function caber(d, f){
     f.style.width = Math.floor(PW) + "px"; f.style.height = Math.floor(PH) + "px";
     cont.style.zoom = 1; cont.style.width = "";
     var extra = Math.max(0, cont.getBoundingClientRect().top) + 4;   // cabeçalho "Impresso em"
-    var W = PW * 0.93, H = PH * 0.90 - extra, z = 1;   // folga: a impressão desenha um pouco maior que a tela
-    for (var i = 0; i < 6; i++){
-      cont.style.width = (W / z) + "px";
-      var nz = Math.min(1, W / Math.max(W / z, larguraReal(cont)), H / cont.scrollHeight);
-      if (Math.abs(nz - z) < 0.002){ z = nz; break; }
-      z = nz;
+    var W = PW * 0.99, H = PH * 0.975 - extra;   // vira imagem: a impressão fica igual à medida
+    // maior escala que cabe: procura binária (escala menor = caixa mais larga = menos altura)
+    var cabe = function(z){ cont.style.width = (W / z) + "px"; return cont.scrollHeight * z <= H && larguraReal(cont) * z <= W + 1; };
+    var z = ZMAX;
+    if (!cabe(ZMAX)){
+      var lo = 0.05, hi = ZMAX;
+      for (var i = 0; i < 14; i++){ var m = (lo + hi) / 2; if (cabe(m)) lo = m; else hi = m; }
+      z = lo; cabe(z);
     }
-    cont.style.width = (W / z) + "px";
-    for (var k = 0; k < 40 && z > 0.05 && (cont.scrollHeight * z > H || larguraReal(cont) * z > W + 1); k++) z *= 0.97;
     if (!melhor || z > melhor.z + 0.01) melhor = {o: o, z: z, L: W / z, H: PH * 0.97 - extra};
   });
   f.style.width = Math.floor(FOLHA[melhor.o][0]) + "px"; f.style.height = Math.floor(FOLHA[melhor.o][1]) + "px";
-  // escala com transform dentro de uma caixa do tamanho final (o Chrome pagina pelo tamanho sem zoom)
   cont.style.width = melhor.L + "px";
-  var h = cont.scrollHeight, w = Math.max(melhor.L, larguraReal(cont));
-  var caixa = d.createElement("div"); caixa.className = "ds-imp-caixa";
-  caixa.style.cssText = "width:" + Math.ceil(w * melhor.z) + "px;height:" + Math.floor(Math.max(h * melhor.z + 10, melhor.H)) + "px;overflow:hidden;position:relative";
-  // folga: a impressão às vezes desenha um pouco mais alto que a tela
-  cont.parentNode.insertBefore(caixa, cont); caixa.appendChild(cont);
-  cont.style.transform = "scale(" + melhor.z + ")"; cont.style.transformOrigin = "0 0";
   var st = d.createElement("style"); st.textContent = "@page{size:A4 " + (melhor.o === "r" ? "portrait" : "landscape") + ";margin:10mm}";
   d.head.appendChild(st);
   return melhor;
@@ -2136,7 +2129,7 @@ function imprimir(sec, modo){
     'section.sec{box-shadow:none!important;margin:0!important;break-inside:auto}section.sec .corpo{display:block!important}section.sec .corpo[hidden]{display:block!important}' +
     'div:has(> table){overflow:visible!important;max-height:none!important}thead th{position:static!important}tr{break-inside:avoid}' +
     '.ds-imp-mais{font-style:italic;color:#4B5565!important;font-size:12px;padding:6px 8px}' +
-    (umaFolha ? '.ds-imp-cont{padding-bottom:18px!important}.ds-imp-cont section.sec,.ds-imp-cont .corpo{max-height:none!important;height:auto!important;overflow:visible!important}.ds-imp-cont .tw,.ds-imp-cont [class*="tw"],.ds-imp-cont [class*="scroll"]{overflow:visible!important;max-height:none!important}html,body{height:auto!important;overflow:visible!important}.ds-imp-cont{transform-origin:0 0}section.sec,section.sec *{break-inside:auto!important;break-before:auto!important;break-after:auto!important}' : '') +
+    (umaFolha ? '.ds-imp-cont{padding-bottom:18px!important}.ds-imp-cont td,.ds-imp-cont th{white-space:normal!important}.ds-imp-cont section.sec,.ds-imp-cont .corpo{max-height:none!important;height:auto!important;overflow:visible!important}.ds-imp-cont .tw,.ds-imp-cont [class*="tw"],.ds-imp-cont [class*="scroll"]{overflow:visible!important;max-height:none!important}html,body{height:auto!important;overflow:visible!important}.ds-imp-cont{transform-origin:0 0}section.sec,section.sec *{break-inside:auto!important;break-before:auto!important;break-after:auto!important}' : '') +
     (modo === "simplificada" ? 'section.sec{border:0!important;padding:0!important}section.sec td,section.sec th{padding-top:4px!important;padding-bottom:4px!important}section.sec h3{margin:6px 0 4px!important}' : '') +
     '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}' + (umaFolha ? '' : '@page{size:A4 landscape;margin:10mm}') + '</style></head>' +
     '<body><div class="ds-imp-cab"><span></span><span></span></div><main><div class="wrap ds-imp-cont"></div></main></body></html>');
@@ -2156,13 +2149,33 @@ function imprimir(sec, modo){
   }
   if (modo === "simplificada") simplificar(c);
   d.querySelector(".ds-imp-cont").appendChild(d.importNode(c, true));
+  var imprimirJa = function(){ f.contentWindow.focus(); if (!window.__dsSemImprimir) f.contentWindow.print(); f.dataset.pronto = "1"; };
   var ir = function(){
     try {
-      if (umaFolha){
-        var r = caber(d, f); f.dataset.zoom = r.z.toFixed(3); f.dataset.folha = r.o;
-        if (modo === "comprimida" && r.z < 0.4) aviso("Este módulo é grande: em 1 folha a letra fica bem pequena. Se ficar difícil de ler, use a versão simplificada.", 7000);
-      }
-      f.contentWindow.focus(); if (!window.__dsSemImprimir) f.contentWindow.print();
+      if (!umaFolha){ imprimirJa(); return; }
+      var r = caber(d, f); f.dataset.zoom = r.z.toFixed(3); f.dataset.folha = r.o;
+      if (modo === "comprimida" && r.z < 0.4) aviso("Este módulo é grande: em 1 folha a letra fica bem pequena. Se ficar difícil de ler, use a versão simplificada.", 7000);
+      // vira uma imagem do tamanho exato da folha: o navegador imprime igual ao que foi medido, sem cortar nem sobrar
+      var w = f.contentWindow, cont = d.querySelector(".ds-imp-cont");
+      var lib = document.getElementById("ds-modulo-lib");
+      if (!w.htmlToImage && lib){ var sc = d.createElement("script"); sc.textContent = lib.textContent; d.head.appendChild(sc); }
+      if (!w.htmlToImage){ cont.style.zoom = r.z; imprimirJa(); return; }
+      // cores e letras dos gráficos (SVG) gravadas no próprio desenho, senão a imagem sai com barras pretas
+      cont.querySelectorAll("svg *").forEach(function(el){
+        var cs = w.getComputedStyle(el);
+        ["fill", "stroke", "stroke-width", "stroke-dasharray", "opacity", "fill-opacity", "stroke-opacity", "font-size", "font-weight", "font-family", "text-anchor", "dominant-baseline"].forEach(function(k){
+          var v = cs.getPropertyValue(k); if (v) el.style.setProperty(k, v);
+        });
+      });
+      var h = cont.scrollHeight, L = r.L;
+      var pr = Math.max(1, Math.min(3 / r.z, 4, 9000 / L, 9000 / h));
+      aviso("Preparando a impressão…", 15000);
+      w.htmlToImage.toPng(cont, {pixelRatio: pr, backgroundColor: "#ffffff", width: Math.ceil(L), height: Math.ceil(h), cacheBust: false}).then(function(url){
+        var im = d.createElement("img"); im.className = "ds-imp-foto"; im.alt = titulo(sec);
+        im.style.cssText = "display:block;width:" + (L * r.z).toFixed(1) + "px;height:auto";
+        im.onload = function(){ cont.parentNode.replaceChild(im, cont); var a = document.getElementById("ds-aviso"); if (a) a.hidden = true; setTimeout(imprimirJa, 100); };
+        im.src = url;
+      }).catch(function(e){ cont.style.zoom = r.z; imprimirJa(); });
     } catch(e){ aviso("Não consegui abrir a impressão neste navegador."); }
   };
   var esperar = function(){ var ims = [].slice.call(d.images); return Promise.all(ims.map(function(im){ return im.complete ? 0 : new Promise(function(ok){ im.onload = im.onerror = ok; }); })); };
