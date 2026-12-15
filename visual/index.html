@@ -2124,15 +2124,15 @@ function larguraReal(cont){
   return mx;
 }
 function caber(d, f){
-  // escolhe a folha (em pé ou deitada) e o zoom que deixam o módulo maior, cabendo em 1 folha.
+  // folha deitada e o zoom que deixam o módulo maior, cabendo em 1 folha.
   // A moldura fica com a largura da folha para as regras de tela pequena valerem igual à impressão.
   var cont = d.querySelector(".ds-imp-cont"), melhor = null;
-  ["r", "p"].forEach(function(o){
+  ["p"].forEach(function(o){   // sempre folha deitada (pedido do Leonardo 15/12: em pé cortava as tabelas largas)
     var PW = FOLHA[o][0], PH = FOLHA[o][1];
     f.style.width = Math.floor(PW) + "px"; f.style.height = Math.floor(PH) + "px";
     cont.style.zoom = 1; cont.style.width = "";
     var extra = Math.max(0, cont.getBoundingClientRect().top) + 4;   // cabeçalho "Impresso em"
-    var W = PW * 0.98, H = PH * 0.95 - extra, z = 1;
+    var W = PW * 0.93, H = PH * 0.90 - extra, z = 1;   // folga: a impressão desenha um pouco maior que a tela
     for (var i = 0; i < 6; i++){
       cont.style.width = (W / z) + "px";
       var nz = Math.min(1, W / Math.max(W / z, larguraReal(cont)), H / cont.scrollHeight);
@@ -2141,14 +2141,14 @@ function caber(d, f){
     }
     cont.style.width = (W / z) + "px";
     for (var k = 0; k < 40 && z > 0.05 && (cont.scrollHeight * z > H || larguraReal(cont) * z > W + 1); k++) z *= 0.97;
-    if (!melhor || z > melhor.z + 0.01) melhor = {o: o, z: z, L: W / z};
+    if (!melhor || z > melhor.z + 0.01) melhor = {o: o, z: z, L: W / z, H: PH * 0.97 - extra};
   });
   f.style.width = Math.floor(FOLHA[melhor.o][0]) + "px"; f.style.height = Math.floor(FOLHA[melhor.o][1]) + "px";
   // escala com transform dentro de uma caixa do tamanho final (o Chrome pagina pelo tamanho sem zoom)
   cont.style.width = melhor.L + "px";
   var h = cont.scrollHeight, w = Math.max(melhor.L, larguraReal(cont));
   var caixa = d.createElement("div"); caixa.className = "ds-imp-caixa";
-  caixa.style.cssText = "width:" + Math.ceil(w * melhor.z) + "px;height:" + Math.ceil(h * melhor.z + 10) + "px;overflow:hidden;position:relative";
+  caixa.style.cssText = "width:" + Math.ceil(w * melhor.z) + "px;height:" + Math.floor(Math.max(h * melhor.z + 10, melhor.H)) + "px;overflow:hidden;position:relative";
   // folga: a impressão às vezes desenha um pouco mais alto que a tela
   cont.parentNode.insertBefore(caixa, cont); caixa.appendChild(cont);
   cont.style.transform = "scale(" + melhor.z + ")"; cont.style.transformOrigin = "0 0";
@@ -2173,9 +2173,9 @@ function imprimir(sec, modo){
     'section.sec{box-shadow:none!important;margin:0!important;break-inside:auto}section.sec .corpo{display:block!important}section.sec .corpo[hidden]{display:block!important}' +
     'div:has(> table){overflow:visible!important;max-height:none!important}thead th{position:static!important}tr{break-inside:avoid}' +
     '.ds-imp-mais{font-style:italic;color:#4B5565!important;font-size:12px;padding:6px 8px}' +
-    (umaFolha ? '.ds-imp-cont{padding-bottom:18px!important}.ds-imp-cont .tw,.ds-imp-cont [class*="tw"],.ds-imp-cont [class*="scroll"]{overflow:visible!important;max-height:none!important}html,body{height:auto!important;overflow:visible!important}.ds-imp-cont{transform-origin:0 0}section.sec,section.sec *{break-inside:auto!important;break-before:auto!important;break-after:auto!important}' : '') +
+    (umaFolha ? '.ds-imp-cont{padding-bottom:18px!important}.ds-imp-cont section.sec,.ds-imp-cont .corpo{max-height:none!important;height:auto!important;overflow:visible!important}.ds-imp-cont .tw,.ds-imp-cont [class*="tw"],.ds-imp-cont [class*="scroll"]{overflow:visible!important;max-height:none!important}html,body{height:auto!important;overflow:visible!important}.ds-imp-cont{transform-origin:0 0}section.sec,section.sec *{break-inside:auto!important;break-before:auto!important;break-after:auto!important}' : '') +
     (modo === "simplificada" ? 'section.sec{border:0!important;padding:0!important}section.sec td,section.sec th{padding-top:4px!important;padding-bottom:4px!important}section.sec h3{margin:6px 0 4px!important}' : '') +
-    '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}' + (umaFolha ? '' : '@page{size:auto;margin:10mm}') + '</style></head>' +
+    '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}' + (umaFolha ? '' : '@page{size:A4 landscape;margin:10mm}') + '</style></head>' +
     '<body><div class="ds-imp-cab"><span></span><span></span></div><main><div class="wrap ds-imp-cont"></div></main></body></html>');
   d.close();
   d.title = pagina() + " - " + titulo(sec);
@@ -2205,9 +2205,9 @@ function menuImprimir(sec, bot){
   fecharMenu();
   var m = document.createElement("div"); m.className = "ds-imp-menu"; m.setAttribute("role", "menu"); m._bot = bot;
   m.innerHTML = '<div class="t">Imprimir este módulo</div>' +
-    '<button type="button" role="menuitem" data-m="comprimida"><b>1 folha · comprimida</b><span>Tudo o que está na tela, reduzido para caber em 1 folha</span></button>' +
+    '<button type="button" role="menuitem" data-m="comprimida"><b>1 folha · comprimida</b><span>Tudo o que está na tela, reduzido para caber em 1 folha deitada</span></button>' +
     '<button type="button" role="menuitem" data-m="simplificada"><b>1 folha · simplificada</b><span>Só o principal: sem notas e filtros, tabelas até ' + MAX_LIN + ' linhas</span></button>' +
-    '<button type="button" role="menuitem" data-m="completa"><b>Completa</b><span>Tamanho normal; pode usar mais de 1 folha</span></button>';
+    '<button type="button" role="menuitem" data-m="completa"><b>Completa</b><span>Tamanho normal, folha deitada; pode usar mais de 1 folha</span></button>';
   document.body.appendChild(m); menuAberto = m;
   var r = bot.getBoundingClientRect(), w = m.offsetWidth;
   m.style.top = (r.bottom + window.scrollY + 6) + "px";
