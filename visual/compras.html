@@ -2056,7 +2056,7 @@ function clonar(sec){
 }
 // Impressão: "comprimida" (tudo, reduzido para caber em 1 folha), "simplificada" (só o principal, em 1 folha) ou "completa" (tamanho normal)
 var MM = 96 / 25.4, FOLHA = {r: [190 * MM, 277 * MM], p: [277 * MM, 190 * MM]};  // A4 menos 10 mm de margem
-var MAX_LIN = 25, MAX_CART = 12;
+var MAX_LIN = 25, MAX_CART = 12, GRAF_H = 220;
 function simplificar(c){
   c.querySelectorAll("p.nota, .nota, .legenda, .leg, .pv-leg, .pr-bar, .cp-chips, .acoes, .mais-btn, .rf, .res-tudo, .fo-senha, .pr-alerta, .vazio, button, label, input, select").forEach(function(x){ x.remove(); });
   c.querySelectorAll("td small, th small").forEach(function(x){ var p = x.previousSibling; if (p && p.nodeName === "BR") p.remove(); x.remove(); });
@@ -2146,6 +2146,14 @@ function imprimir(sec, modo){
   cab[0].textContent = "PPCP · SGM Cosméticos · " + pagina() + (modo === "simplificada" ? " · versão simplificada" : "");
   cab[1].textContent = "Impresso em " + agora();
   var c = clonar(sec); c.hidden = false; c.removeAttribute("hidden");
+  // gráficos com o tamanho da tela (sem esticar com a folha); em 1 folha, no máximo GRAF_H px de altura
+  var go = [].filter.call(sec.querySelectorAll("svg, img, canvas"), function(x){ return !x.closest(".ds-acoes, .tog"); }), gc = c.querySelectorAll("svg, img, canvas");
+  for (var g = 0; g < go.length && g < gc.length; g++){
+    var r = go[g].getBoundingClientRect(); if (r.width < 200 || r.height < 80) continue;
+    var k = umaFolha ? Math.min(1, GRAF_H / r.height) : 1;
+    gc[g].style.width = Math.round(r.width * k) + "px"; gc[g].style.height = Math.round(r.height * k) + "px"; gc[g].style.maxWidth = "100%";
+    if (umaFolha && gc[g].parentNode && gc[g].parentNode.classList) gc[g].parentNode.style.height = "auto";
+  }
   if (modo === "simplificada") simplificar(c);
   d.querySelector(".ds-imp-cont").appendChild(d.importNode(c, true));
   var ir = function(){
