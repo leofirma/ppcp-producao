@@ -1187,6 +1187,7 @@ header.topo .dir{flex:0 0 auto;flex-wrap:nowrap}
 header.topo .lg-quem{white-space:nowrap}
 }
 </style>
+<style id="ds-inf-top">.inf-top-h{font-size:15px;margin:18px 0 6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.inf-top-h small{color:var(--mut);font-weight:400}.inf-top-h .up{color:#C00000}.inf-top-h .dn{color:#1E7B34}table.inf-top td small{display:block}</style>
 </head>
 <body>
 <header class="topo"><div class="wrap">
@@ -1426,9 +1427,42 @@ function ajLigar(raiz){
 }
 
 // ---------------------------------------------------------------- 2) Inflação
-let INF_CL = -1, INF_Q = "", INF_MAX = 50, INF_PA = false, INF_MODO = "acum", INF_ORD = "valor";
+let INF_CL = -1, INF_Q = "", INF_MAX = 50, INF_PA = false, INF_MODO = "acum", INF_ORD = "valor"; let INF_TOP_M = null;
 // acumulada (contra a base do ano anterior) -> do mês (contra o mês anterior): (1 + acum. do mês) ÷ (1 + acum. do mês anterior) − 1
 const doMes = a => { let ant = 0; return a.map(v => { if (v == null) return null; const r = (1 + v) / (1 + ant) - 1; ant = v; return Math.round(r * 1e5) / 1e5; }); };
+// <<INF_TOP_INICIO>> 10 itens que mais puxaram a inflação do mês, por classe (pedido Leonardo 15/12)
+function infTop(I, MES){
+  const M = I.meses; if (!M.length) return "";
+  let mi = INF_TOP_M == null ? -1 : M.indexOf(INF_TOP_M); if (mi < 0) mi = M.length - 1;
+  const m = M[mi], BA = I.base_ano || String(+I.ano - 1);
+  const base = r => r[6] ? r[6][0] : r[4].find(p => p != null);
+  const precos = r => { let u = r[6] ? r[6][0] : null; return r[4].map(p => { if (p != null) u = p; return u; }); };
+  const acum = r => { const b = base(r); return precos(r).map(u => u == null || !b ? 0 : u / b - 1); };
+  const ord = CL.map((c, k) => k).filter(k => I.itens.some(r => r[2] === k)).map(k => {
+    const it = I.itens.filter(r => r[2] === k), W = it.reduce((s, r) => s + (r[3] || 0), 0);
+    const A = M.map((x, j) => W ? it.reduce((s, r) => s + (r[3] || 0) * acum(r)[j], 0) / W : 0);
+    const Aa = mi ? A[mi - 1] : 0, infl = MES ? (1 + A[mi]) / (1 + Aa) - 1 : A[mi];
+    const rows = it.map(r => {
+      const a = acum(r), pr = precos(r), b = base(r);
+      const pa = MES ? (mi ? pr[mi - 1] : (r[6] ? r[6][0] : null)) : b, pn = pr[mi];
+      const c = W ? (r[3] || 0) / W * (MES ? (a[mi] - (mi ? a[mi - 1] : 0)) / (1 + Aa) : a[mi]) : 0;
+      return {r, pa, pn, v: pa && pn != null ? pn / pa - 1 : null, w: W ? (r[3] || 0) / W : 0, c, nova: r[4][mi] != null};
+    });
+    return {k, it, infl, rows, up: rows.filter(x => x.c > 5e-6).sort((x, y) => y.c - x.c), dn: rows.filter(x => x.c < -5e-6)};
+  }).sort((x, y) => y.infl - x.infl);
+  let h = `<div class="cp-chips" id="inf-top-m"><span class="nota" style="align-self:center;margin:0 4px 0 0">Mês:</span>${M.map((x, j) => `<button data-m="${x}" aria-pressed="${j === mi}">${curto(x)}</button>`).join("")}</div>`;
+  h += `<p class="nota">${MES ? `Quanto cada insumo puxou a inflação de <b>${nomeMes(m)}</b> contra ${mi ? nomeMes(M[mi - 1]) : `o último custo de ${BA}`}` : `Quanto cada insumo puxou a inflação <b>acumulada até ${nomeMes(m)}</b> contra o último custo de ${BA}`} (troque em "Acumulada / Mês a mês" no topo). <b>Contribuição</b> = variação do preço × peso do insumo na classe (valor comprado no ano); somando a contribuição de todos os insumos dá a inflação da classe. Grupos do que mais subiu para o que menos subiu. ⚠ = preço mais que dobrou: confira se a unidade de compra mudou (toque no insumo na lista abaixo para ver as notas).</p>`;
+  ord.forEach(g => {
+    const top = g.up.slice(0, 10), sTop = top.reduce((s, x) => s + x.c, 0), sDn = g.dn.reduce((s, x) => s + x.c, 0);
+    h += `<h3 class="inf-top-h">${dot(g.k)}${esc(CL[g.k])} · <span class="${g.infl > 0.0005 ? "up" : g.infl < -0.0005 ? "dn" : ""}">${pc(g.infl)}</span> <small>${MES ? "no mês" : "acumulada"} · ${nf(g.it.length)} insumos</small></h3>`;
+    if (!top.length){ h += `<p class="nota">Nenhum insumo desta classe subiu ${MES ? "neste mês" : "até este mês"}.</p>`; return; }
+    h += `<div class="tw"><table class="pr inf-top"><thead><tr><th>#</th><th class="l">Insumo</th><th>${MES ? "Preço<br>anterior" : `Base<br><small>último de ${BA}</small>`}</th><th>Preço<br>${curto(m)}</th><th>Variação<br>do preço</th><th>Peso<br>na classe</th><th>Contribuição<br><small>pontos %</small></th><th>Parte da<br>inflação</th></tr></thead><tbody>`;
+    top.forEach((x, i) => h += `<tr${i % 2 ? ' class="zeb"' : ""}><td>${i + 1}</td><td class="l prod"><b>${esc(x.r[1])}</b><small>${esc(x.r[0])} · ${rsk(x.r[3])} comprados no ano</small></td><td>${nf(x.pa, x.pa < 1 ? 4 : 2)}</td><td><b>${nf(x.pn, x.pn < 1 ? 4 : 2)}</b>${x.nova ? "" : `<small>sem compra no mês</small>`}</td><td class="up">${pc(x.v)}${x.v != null && x.v > 1 ? " ⚠" : ""}</td><td>${nf(100 * x.w, 1)}%</td><td class="up"><b>+${nf(100 * x.c, 2)}</b></td><td>${g.infl > 0.00005 ? nf(100 * x.c / g.infl, 0) + "%" : "—"}</td></tr>`);
+    h += `<tr class="tot"><td></td><td class="l"><b>${top.length < g.up.length ? `Estes ${top.length}` : "Total dos que subiram"}</b><small>${nf(g.up.length)} insumo(s) subiram · ${nf(g.dn.length)} caíram (seguraram ${nf(100 * sDn, 2)} pontos)</small></td><td></td><td></td><td></td><td></td><td class="up"><b>+${nf(100 * sTop, 2)}</b></td><td>${g.infl > 0.00005 ? nf(100 * sTop / g.infl, 0) + "%" : "—"}</td></tr></tbody></table></div>`;
+  });
+  return h;
+}
+// <<INF_TOP_FIM>>
 function desenharInf(){
   const I = D.inf;
   if (!I){ $("inf").innerHTML = pend(`<b>Esperando o relatório de notas de entrada.</b> Quando o ERP mandar o "Relatório das notas de entrada por item" para a pasta de entrada, esta aba mostra a inflação acumulada dos insumos.`); return; }
@@ -1450,6 +1484,7 @@ function desenharInf(){
   if (MES) t += `<tr><td class="l"><small>acumulada (total)</small></td>${I.tot.serie.map(v => `<td class="nd">${pc(v)}</td>`).join("")}</tr>`;
   t += `</tbody></table></div>`;
   h += sec(MES ? `Inflação mês a mês dos insumos · ${I.ano}` : `Inflação acumulada dos insumos · ${I.ano}`, t);
+  h += sec(`Os 10 insumos que mais puxaram a inflação, por classe`, `<div id="inf-top">${infTop(I, MES)}</div>`);
   // insumos
   const q = norm(INF_Q).split(/\s+/).filter(Boolean);
   const L = I.itens.filter(r => (INF_CL < 0 || r[2] === INF_CL) && q.every(p => norm(r[0] + " " + r[1]).includes(p)));
@@ -1501,6 +1536,7 @@ function desenharInf(){
   ajLigar($("inf"));
   $("inf-pa").addEventListener("click", () => { INF_PA = !INF_PA; desenharInf(); });
   $("inf").querySelectorAll("#inf-modo button").forEach(b => b.addEventListener("click", () => { INF_MODO = b.dataset.m; desenharInf(); }));
+  $("inf").querySelectorAll("#inf-top-m button").forEach(b => b.addEventListener("click", () => { INF_TOP_M = b.dataset.m; const y = window.scrollY; desenharInf(); window.scrollTo(0, y); }));
 }
 
 // ---------------------------------------------------------------- 3) Entradas
