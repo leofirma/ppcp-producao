@@ -1188,6 +1188,7 @@ header.topo .lg-quem{white-space:nowrap}
 }
 </style>
 <style id="ds-inf-top">.inf-top-h{font-size:15px;margin:18px 0 6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.inf-top-h small{color:var(--mut);font-weight:400}.inf-top-h .up{color:#C00000}.inf-top-h .dn{color:#1E7B34}table.inf-top td small{display:block}</style>
+<style id="ds-min">.min-btn{font:inherit;font-size:12px;font-weight:600;margin-left:auto;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mut);cursor:pointer;white-space:nowrap;vertical-align:middle}.min-btn:hover{color:var(--txt)}h2 .min-btn{margin-left:10px}h3.res-h .min-btn{margin-left:10px}.min-w[hidden]{display:none!important}@media print{.min-btn{display:none}}</style>
 </head>
 <body>
 <header class="topo"><div class="wrap">
@@ -1430,6 +1431,15 @@ function ajLigar(raiz){
 let INF_CL = -1, INF_Q = "", INF_MAX = 50, INF_PA = false, INF_MODO = "acum", INF_ORD = "valor"; let INF_TOP_M = null;
 // acumulada (contra a base do ano anterior) -> do mês (contra o mês anterior): (1 + acum. do mês) ÷ (1 + acum. do mês anterior) − 1
 const doMes = a => { let ant = 0; return a.map(v => { if (v == null) return null; const r = (1 + v) / (1 + ant) - 1; ant = v; return Math.round(r * 1e5) / 1e5; }); };
+// <<MIN_INICIO>> botão Minimizar das listas (pedido Leonardo 15/12)
+const MIN = new Set();
+const minB = k => `<button type="button" class="min-btn" data-mk="${k}" aria-expanded="${!MIN.has(k)}">${MIN.has(k) ? "▸ Expandir" : "▾ Minimizar"}</button>`;
+const minW = k => `<div class="min-w" data-mk="${k}"${MIN.has(k) ? " hidden" : ""}>`;
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button.min-btn"); if (!b) return; const k = b.dataset.mk;
+  MIN.has(k) ? MIN.delete(k) : MIN.add(k); const f = MIN.has(k);
+  document.querySelectorAll(`.min-w[data-mk="${k}"]`).forEach(w => w.hidden = f);
+  document.querySelectorAll(`button.min-btn[data-mk="${k}"]`).forEach(x => { x.textContent = f ? "▸ Expandir" : "▾ Minimizar"; x.setAttribute("aria-expanded", String(!f)); }); });
+// <<MIN_FIM>>
 // <<INF_TOP_INICIO>> 10 itens que mais puxaram a inflação do mês, por classe (pedido Leonardo 15/12)
 function infTop(I, MES){
   const M = I.meses; if (!M.length) return "";
@@ -1454,11 +1464,11 @@ function infTop(I, MES){
   h += `<p class="nota">${MES ? `Quanto cada insumo puxou a inflação de <b>${nomeMes(m)}</b> contra ${mi ? nomeMes(M[mi - 1]) : `o último custo de ${BA}`}` : `Quanto cada insumo puxou a inflação <b>acumulada até ${nomeMes(m)}</b> contra o último custo de ${BA}`} (troque em "Acumulada / Mês a mês" no topo). <b>Contribuição</b> = variação do preço × peso do insumo na classe (valor comprado no ano); somando a contribuição de todos os insumos dá a inflação da classe. Grupos do que mais subiu para o que menos subiu. ⚠ = preço mais que dobrou: confira se a unidade de compra mudou (toque no insumo na lista abaixo para ver as notas).</p>`;
   ord.forEach(g => {
     const top = g.up.slice(0, 10), sTop = top.reduce((s, x) => s + x.c, 0), sDn = g.dn.reduce((s, x) => s + x.c, 0);
-    h += `<h3 class="inf-top-h">${dot(g.k)}${esc(CL[g.k])} · <span class="${g.infl > 0.0005 ? "up" : g.infl < -0.0005 ? "dn" : ""}">${pc(g.infl)}</span> <small>${MES ? "no mês" : "acumulada"} · ${nf(g.it.length)} insumos</small></h3>`;
-    if (!top.length){ h += `<p class="nota">Nenhum insumo desta classe subiu ${MES ? "neste mês" : "até este mês"}.</p>`; return; }
+    h += `<h3 class="inf-top-h">${dot(g.k)}${esc(CL[g.k])} · <span class="${g.infl > 0.0005 ? "up" : g.infl < -0.0005 ? "dn" : ""}">${pc(g.infl)}</span> <small>${MES ? "no mês" : "acumulada"} · ${nf(g.it.length)} insumos</small>${minB("inf-" + g.k)}</h3>` + minW("inf-" + g.k);
+    if (!top.length){ h += `<p class="nota">Nenhum insumo desta classe subiu ${MES ? "neste mês" : "até este mês"}.</p></div>`; return; }
     h += `<div class="tw"><table class="pr inf-top"><thead><tr><th>#</th><th class="l">Insumo</th><th>${MES ? "Preço<br>anterior" : `Base<br><small>último de ${BA}</small>`}</th><th>Preço<br>${curto(m)}</th><th>Variação<br>do preço</th><th>Peso<br>na classe</th><th>Contribuição<br><small>pontos %</small></th><th>Parte da<br>inflação</th></tr></thead><tbody>`;
     top.forEach((x, i) => h += `<tr${i % 2 ? ' class="zeb"' : ""}><td>${i + 1}</td><td class="l prod"><b>${esc(x.r[1])}</b><small>${esc(x.r[0])} · ${rsk(x.r[3])} comprados no ano</small></td><td>${nf(x.pa, x.pa < 1 ? 4 : 2)}</td><td><b>${nf(x.pn, x.pn < 1 ? 4 : 2)}</b>${x.nova ? "" : `<small>sem compra no mês</small>`}</td><td class="up">${pc(x.v)}${x.v != null && x.v > 1 ? " ⚠" : ""}</td><td>${nf(100 * x.w, 1)}%</td><td class="up"><b>+${nf(100 * x.c, 2)}</b></td><td>${g.infl > 0.00005 ? nf(100 * x.c / g.infl, 0) + "%" : "—"}</td></tr>`);
-    h += `<tr class="tot"><td></td><td class="l"><b>${top.length < g.up.length ? `Estes ${top.length}` : "Total dos que subiram"}</b><small>${nf(g.up.length)} insumo(s) subiram · ${nf(g.dn.length)} caíram (seguraram ${nf(100 * sDn, 2)} pontos)</small></td><td></td><td></td><td></td><td></td><td class="up"><b>+${nf(100 * sTop, 2)}</b></td><td>${g.infl > 0.00005 ? nf(100 * sTop / g.infl, 0) + "%" : "—"}</td></tr></tbody></table></div>`;
+    h += `<tr class="tot"><td></td><td class="l"><b>${top.length < g.up.length ? `Estes ${top.length}` : "Total dos que subiram"}</b><small>${nf(g.up.length)} insumo(s) subiram · ${nf(g.dn.length)} caíram (seguraram ${nf(100 * sDn, 2)} pontos)</small></td><td></td><td></td><td></td><td></td><td class="up"><b>+${nf(100 * sTop, 2)}</b></td><td>${g.infl > 0.00005 ? nf(100 * sTop / g.infl, 0) + "%" : "—"}</td></tr></tbody></table></div></div>`;
   });
   return h;
 }
@@ -1484,7 +1494,7 @@ function desenharInf(){
   if (MES) t += `<tr><td class="l"><small>acumulada (total)</small></td>${I.tot.serie.map(v => `<td class="nd">${pc(v)}</td>`).join("")}</tr>`;
   t += `</tbody></table></div>`;
   h += sec(MES ? `Inflação mês a mês dos insumos · ${I.ano}` : `Inflação acumulada dos insumos · ${I.ano}`, t);
-  h += sec(`Os 10 insumos que mais puxaram a inflação, por classe`, `<div id="inf-top">${infTop(I, MES)}</div>`);
+  h += sec(`Os 10 insumos que mais puxaram a inflação, por classe ${minB("inf-top")}`, minW("inf-top") + `<div id="inf-top">${infTop(I, MES)}</div></div>`);
   // insumos
   const q = norm(INF_Q).split(/\s+/).filter(Boolean);
   const L = I.itens.filter(r => (INF_CL < 0 || r[2] === INF_CL) && q.every(p => norm(r[0] + " " + r[1]).includes(p)));
@@ -1979,7 +1989,7 @@ function desenharRes(){
   const pc3 = [0, 1, 2, 3].map(k => [k, P3.filter(r => r.cls === k).reduce((a, r) => a + r.val, 0)]).sort((a, b) => b[1] - a[1]), mx3 = Math.max(1, ...pc3.map(x => x[1]));
   c4 += `<div class="chart cp-g"><h3>Parado há 3 meses ou mais, por classe</h3>` + pc3.map(([k, v]) => `<div class="res-bar"><span class="l">${cls(k)}</span><span class="t"><i style="width:${(100 * v / mx3).toFixed(1)}%"></i></span><span class="v"><b>${rsk(v)}</b> ${pt(v)}</span></div>`).join("") + `</div>`;
   const PCOLS = [["Código", r => esc(r.cod), 1], ["Item", r => esc(r.desc), 1], ["Classe", r => cls(r.cls), 1], ["Destino", r => resDest(r.dest), 1], ["Saldo", r => nf(r.saldo)], ["Valor", r => rs(r.val, 0)], ["Última saída", r => r.ult ? curto(r.ult) : "nenhuma em " + (D.mes_atual || "").slice(0, 4)]];
-  c4 += `<h3 class="res-h">Itens parados (sem saída há 3 meses ou mais)</h3>` + resFiltroBarra(P3, cls, (D.mes_atual || "").slice(0, 4)) + `<div id="res-par-t">` + resTab(resFiltrar(P3), PCOLS, "par") + `</div>`;
+  c4 += `<h3 class="res-h">Itens parados (sem saída há 3 meses ou mais) ${minB("res-par")}</h3>` + minW("res-par") + resFiltroBarra(P3, cls, (D.mes_atual || "").slice(0, 4)) + `<div id="res-par-t">` + resTab(resFiltrar(P3), PCOLS, "par") + `</div></div>`;
   c4 += `<p class="nota"><b>Como é calculado.</b> Item com saldo hoje (valor = saldo × custo médio) e sem nenhuma saída no relatório de saídas (movimentações) no mês atual e nos ${3} meses anteriores (ou 6, ou no ano). Só insumos; produtos acabados fora.${D.res_d ? " <b>Destino</b>: para onde vão os produtos acabados que usam o insumo (ficha técnica, passando pelos concentrados), pelas vendas dos últimos 12 meses: só mercado interno, só exportação ou os dois; sem venda 12m = os produtos que usam o insumo não venderam nos últimos 12 meses; sem ficha técnica = nenhum produto usa o insumo hoje." : ""} A lista abre com os itens que somam 80% do valor parado.${D.res_m ? ` Saldo só da matriz (001-SGM), do relatório ${esc(D.res_m.arq)}: o que está na distribuidora (002) não entra, porque as saídas são só da matriz.` : ""}</p>`;
   h += sec("Estoque parado (sem saída)", c4);
   Z.innerHTML = h;
