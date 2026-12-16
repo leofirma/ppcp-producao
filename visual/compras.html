@@ -2019,6 +2019,14 @@ function giroCalc(){
   const g = p => p[1] > 0 ? p[0] / p[1] : null;
   return {M, n, cls, tot, g};
 }
+function giroMatTxt(G){
+  const T = G.mat;
+  if (!T || !T.hoje) return "Estoque = saldo total (matriz + distribuidora), o mesmo da aba R$ estoque ÷ kg.";
+  const tot = G.meses.filter(m => m !== G.atual && T.meses.indexOf(m) < 0);
+  return `<b>Estoque só da matriz</b> (001-SGM; a distribuidora 002 não entra, porque o consumo é só da matriz): hoje pelo relatório de saldos da MATRIZ${T.data ? " de " + esc(T.data) : ""}` +
+    (T.meses.length ? `; fins de mês da matriz em ${T.meses.map(curto).join(", ")}${T.arq ? " (" + esc(T.arq) + " e fotos guardadas pelo programa)" : " (fotos guardadas pelo programa)"}` : "") +
+    (tot.length ? `. Em ${tot.map(curto).join(", ")} o fim do mês ainda é o saldo total (matriz + distribuidora), porque o ESTOQUES MES A MES é do total: para corrigir, ponha na 2 BASE DE CONHECIMENTO o <b>2 - ESTOQUES MES A MES MATRIZ.xlsx</b> (mesmo formato, uma aba por mês, só a 001). Daqui para frente o programa guarda sozinho o fim de cada mês da matriz.` : ".");
+}
 function desenharGiro(){
   const Z = $("giro"), G = D.giro;
   if (!G || !G.meses || !G.meses.length){ Z.innerHTML = pend(`<b>Faltam dados.</b> O giro usa o estoque do fim de cada mês (aba R$ estoque ÷ kg) e o relatório de saídas de insumos (aba Entradas). Ele aparece quando o programa do PC rodar com a versão nova.`); return; }
@@ -2068,7 +2076,7 @@ function desenharGiro(){
   ti += `</tbody></table></div>`;
   if (L.length > 50) ti += `<p class="nota"><button type="button" class="res-tudo" id="gi-tudo">${GIRO_TUDO ? "Mostrar só os 50 primeiros" : `Mostrar todos os ${nf(L.length)} itens`}</button></p>`;
   h += sec(`Giro por item · ${nomeMes(GIRO_MES)}${tagP(GIRO_MES)}`, ti);
-  h += `<p class="nota"><b>Como é calculado.</b> <b>Giro do mês</b> (em meses) = estoque médio NET ÷ consumo NET do mês: quantos meses de consumo o estoque cobre (menor = estoque gira mais rápido). <b>Estoque médio</b> = (estoque do fim do mês + estoque do fim do mês anterior) ÷ 2${G.sem_ant.length ? `; em ${G.sem_ant.map(curto).join(", ")} não há o mês anterior e entra só o fim do mês` : ""}. <b>Consumo</b> = saídas de insumos do mês (relatório ${esc(G.fonte_sai || "de saídas")}). <b>NET</b> = custo unitário sem impostos (custo proj. do relatório de custo médio); estoque e consumo do mesmo mês usam o mesmo NET: o de hoje no mês atual e, nos meses passados, o NET de hoje corrigido pela inflação até aquele mês (mesma regra da aba R$ estoque ÷ kg)${G.n_sem_net ? `; ${nf(G.n_sem_net)} item(ns) sem NET usam o custo médio (marca <span class="tag">sem NET</span>)` : ""}. ${G.atual ? `${nomeMes(G.atual)} é parcial: consumo até ${esc(G.ate)} levado ao mês inteiro pelos dias corridos (× ${nf(G.fator, 2)}) e estoque de hoje.` : ""} Estoque = saldo total (matriz + distribuidora), o mesmo da aba R$ estoque ÷ kg. Só insumos (matéria-prima, embalagens, caixas, rótulos); fora produtos acabados, PAs cadastrados como MP, águas filtradas e ITENS DIVERSOS. Item sem consumo no mês aparece como "sem consumo" e o estoque dele entra no giro do agrupamento e no geral.</p>`;
+  h += `<p class="nota"><b>Como é calculado.</b> <b>Giro do mês</b> (em meses) = estoque médio NET ÷ consumo NET do mês: quantos meses de consumo o estoque cobre (menor = estoque gira mais rápido). <b>Estoque médio</b> = (estoque do fim do mês + estoque do fim do mês anterior) ÷ 2${G.sem_ant.length ? `; em ${G.sem_ant.map(curto).join(", ")} não há o mês anterior e entra só o fim do mês` : ""}. <b>Consumo</b> = saídas de insumos do mês (relatório ${esc(G.fonte_sai || "de saídas")}). <b>NET</b> = custo unitário sem impostos (custo proj. do relatório de custo médio); estoque e consumo do mesmo mês usam o mesmo NET: o de hoje no mês atual e, nos meses passados, o NET de hoje corrigido pela inflação até aquele mês (mesma regra da aba R$ estoque ÷ kg)${G.n_sem_net ? `; ${nf(G.n_sem_net)} item(ns) sem NET usam o custo médio (marca <span class="tag">sem NET</span>)` : ""}. ${G.atual ? `${nomeMes(G.atual)} é parcial: consumo até ${esc(G.ate)} levado ao mês inteiro pelos dias corridos (× ${nf(G.fator, 2)}) e estoque de hoje.` : ""} ${giroMatTxt(G)} Só insumos (matéria-prima, embalagens, caixas, rótulos); fora produtos acabados, PAs cadastrados como MP, águas filtradas e ITENS DIVERSOS. Item sem consumo no mês aparece como "sem consumo" e o estoque dele entra no giro do agrupamento e no geral.</p>`;
   Z.innerHTML = h;
   const re = () => desenharGiro();
   $("gi-mes").addEventListener("change", e => { GIRO_MES = e.target.value; re(); });
