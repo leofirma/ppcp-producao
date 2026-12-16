@@ -1190,6 +1190,7 @@ header.topo .lg-quem{white-space:nowrap}
 <style id="ds-inf-top">.inf-top-h{font-size:15px;margin:18px 0 6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.inf-top-h small{color:var(--mut);font-weight:400}.inf-top-h .up{color:#C00000}.inf-top-h .dn{color:#1E7B34}table.inf-top td small{display:block}</style>
 <style id="ds-min">.min-btn{font:inherit;font-size:12px;font-weight:600;margin-left:auto;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mut);cursor:pointer;white-space:nowrap;vertical-align:middle}.min-btn:hover{color:var(--txt)}h2 .min-btn{margin-left:10px}h3.res-h .min-btn{margin-left:10px}.min-w[hidden]{display:none!important}@media print{.min-btn{display:none}}</style>
 <style id="ds-giro">.gi-sel{display:flex;justify-content:flex-end;margin:4px 0 10px}.gi-sel label{font-size:13px;color:var(--mut);font-weight:600}.gi-sel select,.gi-fil select,.gi-fil input{font:inherit;font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--txt);margin-left:6px}.gi-fil{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.gi-fil input{margin-left:0;min-width:220px}.gi-res{font-size:12.5px;color:var(--mut)}table.gi-mm th.sel,table.gi-mm td.sel{background:color-mix(in srgb,var(--azul2) 12%,transparent);font-weight:700}#giro rect.b.sel{stroke:var(--txt);stroke-width:2}table.gi-mm tr.tot td.sel{background:#2E5A8C;color:#fff}.gi-fil input,.gi-fil select{width:auto;flex:0 1 auto}.gi-fil input{flex:1 1 220px;max-width:340px}@media(min-width:0px){nav.abas .rot{display:none}nav.abas .wrap{overflow-x:auto;scrollbar-width:none}nav.abas .wrap::-webkit-scrollbar{display:none}nav.abas button[data-aba]{flex:0 0 auto}nav.abas button.sair{position:sticky;right:0;margin-left:auto;flex:0 0 auto;box-shadow:-10px 0 8px -2px var(--card)}}@media(min-width:561px){nav.abas button[data-aba]{padding-left:9px;padding-right:9px;font-size:13.5px}}</style>
+<style id="ds-rmr-css">header.topo .dir>button.rmr-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#2F75B5;color:#fff;font:inherit;font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer}header.topo .dir>button.rmr-btn:hover{background:#3B86C9}header.topo .dir>button.rmr-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}header.topo .dir>button.rmr-btn svg{width:16px;height:16px}@media(max-width:560px){header.topo .dir>button.rmr-btn{order:2;height:30px;font-size:12px;padding:0 10px}}.rmr-tela{position:fixed;inset:0;z-index:10000;background:rgba(10,20,35,.45);display:flex;align-items:center;justify-content:center;padding:16px}.rmr-box{background:#fff;color:#1f2933;border-radius:14px;padding:20px 22px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px;font-size:14px}.rmr-box b{font-size:16px;color:#1F3864}.rmr-bar{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,#2F75B5 0 30%,#D9E0EA 30% 100%);background-size:200% 100%;animation:rmr-a 1.2s linear infinite}@keyframes rmr-a{from{background-position:100% 0}to{background-position:-100% 0}}.rmr-ok{align-self:flex-end;font:inherit;font-weight:700;padding:7px 16px;border-radius:8px;border:0;background:#2F75B5;color:#fff;cursor:pointer}@media print{.rmr-btn,.rmr-tela{display:none!important}}</style>
 </head>
 <body>
 <header class="topo"><div class="wrap">
@@ -2394,6 +2395,361 @@ function varrer(){ agendado = false; document.querySelectorAll("main section.sec
 function agendar(){ if (!agendado){ agendado = true; requestAnimationFrame(varrer); } }
 function iniciar(){ varrer(); new MutationObserver(agendar).observe(document.body, {childList: true, subtree: true}); }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
+})();
+</script>
+<script id="ds-rmr-js">
+// Botão "RMR (PDF)": gera o PDF da reunião de resultados com 5 apresentações, em slides 16:9 de fundo branco (para a TV).
+// 1 Estoque ÷ kg · 2 Prazo médio · 3 Inflação + lista · 4 Giro + resumos · 5 Estoque parado. Tudo no navegador, sem servidor.
+(function(){
+"use strict";
+var PW = 2560, PH = 1440;                 // slide 16:9 (pixels da imagem de cada página)
+var MX = 70, CAB = 150, ROD = 80;         // margem lateral, faixa do título, rodapé
+var CW = 1280;                            // largura (px de tela) em que o conteúdo é desenhado
+var AW = PW - 2 * MX, AH = PH - CAB - ROD - 50, ZMAX = 2.4;
+var NOME = "LEONARDO HENRIQUE BAO";   // aparece uma vez, na faixa azul da capa
+var AZUL = "#1F3864", MUT = "#4B5565";
+var FONTE = '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
+
+var ITENS = [
+  {n: 1, t: "Estoque ÷ kg produzido", aba: "kg"},
+  {n: 2, t: "Prazo médio de pagamento", aba: "prz"},
+  {n: 3, t: "Inflação dos insumos", aba: "inf"},
+  {n: 4, t: "Giro do estoque", aba: "giro"},
+  {n: 5, t: "Estoque parado", aba: "res"}
+];
+
+function $(id){ return document.getElementById(id); }
+function espera(ms){ return new Promise(function(ok){ setTimeout(ok, ms); }); }
+function quadro(){ return new Promise(function(ok){ requestAnimationFrame(function(){ requestAnimationFrame(ok); }); }); }
+function txt(e){ if (!e) return ""; var c = e.cloneNode(true); c.querySelectorAll(".ds-acoes, .tog, .min-btn, button").forEach(function(x){ x.remove(); }); return c.textContent.replace(/\s+/g, " ").trim(); }
+function secPor(aba, re){
+  var s = [].slice.call(document.querySelectorAll("#" + aba + " section.sec"));
+  for (var i = 0; i < s.length; i++){ if (re.test(txt(s[i].querySelector(":scope > h2")))) return s[i]; }
+  return null;
+}
+// cópia limpa para apresentação: sem botões, filtros, notas e campos
+function limpo(el){
+  if (!el) return null;
+  var c = el.cloneNode(true);
+  c.querySelectorAll(".ds-acoes, .tog, .min-btn, .res-tudo, .rf, .cp-chips, p.nota, .nota, label, input, select, button, .gi-sel, .gi-fil").forEach(function(x){ x.remove(); });
+  c.querySelectorAll("[hidden]").forEach(function(x){ if (x.classList.contains("min-w") || x.classList.contains("corpo")) x.removeAttribute("hidden"); });
+  var o = el.querySelectorAll("canvas"), k = c.querySelectorAll("canvas");
+  for (var i = 0; i < o.length && i < k.length; i++){ try { var im = document.createElement("img"); im.src = o[i].toDataURL("image/png"); im.style.width = o[i].clientWidth + "px"; k[i].replaceWith(im); } catch(e){} }
+  return c;
+}
+// tira da tabela a coluna cujo cabeçalho bate com re (só se a tabela não tem células mescladas)
+function tirarColuna(sec, re){
+  var t = sec && maiorTabela(sec); if (!t || !t.tHead) return sec;
+  var hr = t.tHead.rows[t.tHead.rows.length - 1], idx = -1;
+  [].forEach.call(hr.cells, function(c, i){ if (re.test(c.textContent.trim())) idx = i; });
+  if (idx < 0) return sec;
+  var ok = [].every.call(t.rows, function(r){ return r.cells.length === hr.cells.length && [].every.call(r.cells, function(c){ return (c.colSpan || 1) === 1; }); });
+  if (ok) [].forEach.call(t.rows, function(r){ r.deleteCell(idx); });
+  return sec;
+}
+function semTabela(sec){ var c = sec.cloneNode(true); var t = maiorTabela(c); if (t){ var w = t.closest(".tw") || t; w.remove(); } return c; }
+function maiorTabela(el){
+  var best = null, n = -1;
+  el.querySelectorAll("table").forEach(function(t){ var r = t.tBodies[0] ? t.tBodies[0].rows.length : 0; if (r > n){ n = r; best = t; } });
+  return best;
+}
+
+// ---- monta a lista de slides (cópias do que está na página, aba por aba)
+function coletar(item){
+  var a = item.aba, sl = [];
+  var kpis = function(){ var k = document.querySelector("#" + a + " > .kpis"); return k ? limpo(k) : null; };
+  if (a === "kg"){
+    var mm = tirarColuna(limpo(secPor("kg", /^Mês a mês/)), /^De onde vem/i);
+    if (mm){ sl.push({nos: [kpis(), semTabela(mm)]}); sl.push({tab: mm}); }
+  } else if (a === "prz"){
+    var p = limpo(secPor("prz", /^Prazo médio/));
+    if (p){ sl.push({nos: [kpis(), semTabela(p)]}); sl.push({tab: p}); }
+  } else if (a === "inf"){
+    var ac = limpo(secPor("inf", /^Inflação acumulada/));
+    if (ac){ sl.push({nos: [kpis(), semTabela(ac)]}); sl.push({tab: ac}); }
+    var top = secPor("inf", /^Os 10 insumos/);
+    if (top){
+      var hs = top.querySelectorAll("h3.inf-top-h");
+      for (var i = 0; i < hs.length; i++){
+        var c = limpo(top);
+        var ch = c.querySelectorAll("h3.inf-top-h");
+        for (var j = 0; j < ch.length; j++){
+          if (j === i) continue;
+          var nx = ch[j].nextElementSibling; if (nx && nx.classList.contains("min-w")) nx.remove();
+          ch[j].remove();
+        }
+        sl.push({nos: [c]});
+      }
+    }
+  } else if (a === "giro"){
+    var g1 = limpo(secPor("giro", /^Giro do estoque/)), g2 = limpo(secPor("giro", /^Giro por agrupamento/));
+    if (g1) sl.push({nos: [g1]});
+    if (g2) sl.push({nos: [g2]});
+  } else if (a === "res"){
+    var r = limpo(secPor("res", /^Estoque parado/));
+    if (r){
+      var rs = semTabela(r); rs.querySelectorAll("h3.res-h").forEach(function(x){ x.remove(); });
+      rs.querySelectorAll(".min-w, #res-par-t").forEach(function(x){ if (!x.textContent.trim()) x.remove(); });
+      sl.push({nos: [rs]}); sl.push({tab: r});
+    }
+  }
+  sl.forEach(function(s){ if (s.nos) s.nos = s.nos.filter(Boolean); });
+  return sl.filter(function(s){ return s.tab || (s.nos && s.nos.length); });
+}
+
+// ---- moldura (iframe) com o tema CLARO para desenhar o conteúdo
+function moldura(){
+  var f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
+  f.style.cssText = "position:fixed;left:-30000px;top:0;width:" + (CW + 60) + "px;height:900px;border:0;visibility:hidden";
+  document.body.appendChild(f);
+  var css = "";
+  document.querySelectorAll("head style, body style").forEach(function(s){ if (s.id !== "ds-modulo-css" && s.id !== "ds-rmr-css") css += s.outerHTML; });
+  var d = f.contentDocument;
+  d.open();
+  d.write('<!doctype html><html lang="pt-BR" data-tema="claro" style="color-scheme:light"><head><meta charset="utf-8">' + css +
+    '<style>html,body{background:#fff!important;margin:0;padding:0}main{padding:0!important}.wrap{max-width:none!important;padding:0!important;margin:0!important}' +
+    '#rmr-c{width:' + CW + 'px;padding:2px 4px 10px;box-sizing:border-box;background:#fff}' +
+    '#rmr-c section.sec{box-shadow:none!important;margin:0 0 12px!important}#rmr-c .corpo,#rmr-c .min-w{display:block!important}' +
+    '#rmr-c div:has(> table),#rmr-c .tw{overflow:visible!important;max-height:none!important}#rmr-c thead th{position:static!important}' +
+    '#rmr-c td,#rmr-c th{white-space:normal!important}#rmr-c .kpis{margin-bottom:12px}' +
+    '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><main><div class="wrap"><div id="rmr-c"></div></div></main></body></html>');
+  d.close();
+  var lib = document.getElementById("ds-modulo-lib");
+  if (lib){ var sc = d.createElement("script"); sc.textContent = lib.textContent; d.head.appendChild(sc); }
+  return f;
+}
+function larguraReal(cont){
+  var x0 = cont.getBoundingClientRect().left, mx = cont.scrollWidth;
+  cont.querySelectorAll("*").forEach(function(e){ var r = e.getBoundingClientRect(); if (r.width && r.right - x0 > mx) mx = r.right - x0; });
+  return Math.ceil(mx);
+}
+function por(f, aba, nos){
+  var d = f.contentDocument, c = d.getElementById("rmr-c");
+  c.innerHTML = ""; c.style.width = CW + "px";
+  var w = d.createElement("div"); w.id = aba; c.appendChild(w);
+  nos.forEach(function(n){ w.appendChild(d.importNode(n, true)); });
+  return c;
+}
+function foto(f, aba, nos){
+  var w = f.contentWindow, c = por(f, aba, nos);
+  c.querySelectorAll("svg *").forEach(function(el){
+    var cs = w.getComputedStyle(el);
+    ["fill", "stroke", "stroke-width", "stroke-dasharray", "opacity", "fill-opacity", "stroke-opacity", "font-size", "font-weight", "font-family", "text-anchor", "dominant-baseline"].forEach(function(k){
+      var v = cs.getPropertyValue(k); if (v) el.style.setProperty(k, v);
+    });
+  });
+  var L = Math.max(CW, larguraReal(c)); c.style.width = L + "px";
+  var H = c.scrollHeight, z = Math.min(AW / L, AH / H, ZMAX);
+  return w.htmlToImage.toCanvas(c, {pixelRatio: z, width: L, height: H, backgroundColor: "#ffffff", cacheBust: false})
+    .then(function(cv){ return {cv: cv, w: L * z, h: H * z}; });
+}
+// tabela longa: quebra em vários slides, repetindo o título e o cabeçalho
+function fatias(f, aba, sec){
+  var d = f.contentDocument, c = por(f, aba, [sec]);
+  var t = maiorTabela(c); if (!t || !t.tBodies[0]) return [[sec]];
+  var linhas = [].slice.call(t.tBodies[0].rows), hs = linhas.map(function(r){ return r.getBoundingClientRect().height; });
+  var h2 = c.querySelector("section.sec > h2"), titulo = h2 ? txt(h2) : "";
+  var monta = function(ini, fim, total){
+    var s = d.createElement("section"); s.className = "sec";
+    var h = d.createElement("h2"); h.textContent = titulo + (total > 1 ? "  ·  linhas " + (ini + 1) + "–" + fim + " de " + linhas.length : ""); s.appendChild(h);
+    var co = d.createElement("div"); co.className = "corpo"; s.appendChild(co);
+    var tw = d.createElement("div"); tw.className = "tw"; co.appendChild(tw);
+    var tt = t.cloneNode(false); if (t.tHead) tt.appendChild(t.tHead.cloneNode(true));
+    var tb = d.createElement("tbody"); for (var i = ini; i < fim; i++) tb.appendChild(linhas[i].cloneNode(true));
+    tt.appendChild(tb); tw.appendChild(tt); return s;
+  };
+  c.innerHTML = ""; var w0 = d.createElement("div"); w0.id = aba; c.appendChild(w0); w0.appendChild(monta(0, 0, 2));
+  var fixo = c.scrollHeight;
+  // escala do slide = a da largura (a altura é que manda quantas linhas cabem); letra mínima legível na TV
+  var L = Math.max(CW, larguraReal(c)), z = Math.min(AW / L, ZMAX), cabe = AH / z - fixo - 8;
+  var soma = hs.reduce(function(x, y){ return x + y; }, 0);
+  if (Math.min(AW / L, AH / (fixo + soma + 8)) >= 1.35) return [[monta(0, linhas.length, 1)]];   // cabe inteira com letra boa
+  var cortes = [], ini = 0, acc = 0;
+  for (var i = 0; i < linhas.length; i++){
+    if (acc + hs[i] > cabe && i > ini){ cortes.push([ini, i]); ini = i; acc = 0; }
+    acc += hs[i];
+  }
+  cortes.push([ini, linhas.length]);
+  // última fatia só com o total ou bem curta: junta com a anterior (o slide encolhe um pouco)
+  if (cortes.length > 1){
+    var ul = cortes[cortes.length - 1], so = true;
+    for (var q = ul[0]; q < ul[1]; q++) if (!linhas[q].classList.contains("tot")) so = false;
+    var hu = 0; for (q = ul[0]; q < ul[1]; q++) hu += hs[q];
+    if (so || hu <= cabe * 0.25){ cortes.pop(); cortes[cortes.length - 1][1] = linhas.length; }
+  }
+  return cortes.map(function(k){ return [monta(k[0], k[1], cortes.length)]; });
+}
+
+// ---- desenho dos slides
+function canvasSlide(){ var cv = document.createElement("canvas"); cv.width = PW; cv.height = PH; var x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, PW, PH); return cv; }
+function corta(x, s, max){ if (x.measureText(s).width <= max) return s; while (s.length > 1 && x.measureText(s + "…").width > max) s = s.slice(0, -1); return s + "…"; }
+function moldar(cv, item, info){
+  var x = cv.getContext("2d");
+  x.fillStyle = AZUL; x.fillRect(0, 0, PW, CAB - 20);
+  x.fillStyle = "#2F75B5"; x.fillRect(0, CAB - 20, PW, 6);
+  var lx = MX;
+  if (info.logo){ var lh = 76, lw = info.logo.width * lh / info.logo.height; x.fillStyle = "#fff"; rr(x, MX - 10, (CAB - 20 - lh) / 2 - 10, lw + 20, lh + 20, 14); x.fill(); x.drawImage(info.logo, MX, (CAB - 20 - lh) / 2, lw, lh); lx = MX + lw + 44; }
+  x.fillStyle = "#fff"; x.textBaseline = "middle";
+  x.font = "700 60px " + FONTE; x.fillText(item.n + "  ·  " + item.t, lx, (CAB - 20) / 2 + 2);
+  x.textAlign = "right";
+  if (item.resp){
+    x.font = "700 38px " + FONTE; x.fillStyle = "#fff"; x.fillText(item.resp, PW - MX, (CAB - 20) / 2 - 20);
+    x.font = "600 30px " + FONTE; x.fillStyle = "#D5E1F0"; x.fillText("RMR · " + info.mes, PW - MX, (CAB - 20) / 2 + 26);
+  } else { x.font = "600 38px " + FONTE; x.fillStyle = "#D5E1F0"; x.fillText("RMR · " + info.mes, PW - MX, (CAB - 20) / 2 + 2); }
+  x.textAlign = "left";
+  x.fillStyle = "#D9E0EA"; x.fillRect(MX, PH - ROD, PW - 2 * MX, 2);
+  x.fillStyle = MUT; x.font = "500 30px " + FONTE; x.textBaseline = "middle";
+  x.fillText("SGM Indústria de Cosméticos · PPCP · Reunião de Resultados", MX, PH - ROD / 2);
+  x.textAlign = "right"; x.fillText("dados de " + info.dados + "   ·   " + info.pag + " / " + info.tot, PW - MX, PH - ROD / 2); x.textAlign = "left";
+}
+function rr(x, a, b, w, h, r){ x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+function capa(info, itens){
+  var cv = canvasSlide(), x = cv.getContext("2d");
+  x.fillStyle = AZUL; x.fillRect(0, 0, PW, 420); x.fillStyle = "#2F75B5"; x.fillRect(0, 420, PW, 10);
+  var lx = MX + 40;
+  if (info.logo){ var lh = 130, lw = info.logo.width * lh / info.logo.height; x.fillStyle = "#fff"; rr(x, lx - 16, 80, lw + 32, lh + 32, 20); x.fill(); x.drawImage(info.logo, lx, 96, lw, lh); }
+  x.fillStyle = "#fff"; x.textBaseline = "alphabetic";
+  x.font = "800 110px " + FONTE; x.fillText("RMR · Reunião de Resultados", lx, 340);
+  x.textAlign = "right"; x.font = "600 54px " + FONTE; x.fillStyle = "#D5E1F0"; x.fillText(info.mes, PW - MX - 40, 190);
+  if (NOME){ x.font = "700 50px " + FONTE; x.fillStyle = "#fff"; x.fillText(NOME, PW - MX - 40, 340); }
+  x.textAlign = "left";
+  x.fillStyle = AZUL; x.font = "700 56px " + FONTE; x.fillText("Pauta", lx, 560);
+  itens.forEach(function(it, i){
+    var y = 660 + i * 110;
+    x.fillStyle = "#2F75B5"; x.beginPath(); x.arc(lx + 36, y - 18, 36, 0, 2 * Math.PI); x.fill();
+    x.fillStyle = "#fff"; x.font = "700 40px " + FONTE; x.textAlign = "center"; x.fillText(String(it.n), lx + 36, y - 4); x.textAlign = "left";
+    x.fillStyle = it.fora ? "#9AA8BA" : "#1f2933"; x.font = "600 58px " + FONTE;
+    x.fillText(it.t + (it.fora ? "  (sem acesso para este usuário)" : ""), lx + 100, y);
+    if (it.resp){ var tw = x.measureText(it.t).width; x.fillStyle = "#4B5565"; x.font = "600 40px " + FONTE; x.fillText("·  " + it.resp, lx + 100 + tw + 30, y); }
+  });
+  x.fillStyle = MUT; x.font = "500 34px " + FONTE;
+  x.fillText("Dados de " + info.dados + "  ·  gerado em " + info.agora + (info.quem ? "  ·  por " + info.quem : ""), lx, PH - 70);
+  return cv;
+}
+function porNoSlide(cv, r){
+  var x = cv.getContext("2d"), dx = MX + (AW - r.w) / 2, dy = CAB + 25;
+  x.imageSmoothingQuality = "high"; x.drawImage(r.cv, dx, dy, r.w, r.h);
+}
+
+// ---- PDF (montado aqui mesmo: 1 imagem JPEG por página)
+function jpeg(cv){ return new Promise(function(ok, er){ cv.toBlob(function(b){ if (!b) return er(new Error("imagem vazia")); b.arrayBuffer().then(function(a){ ok(new Uint8Array(a)); }, er); }, "image/jpeg", 0.9); }); }
+function pdf(jpgs){
+  var enc = new TextEncoder(), partes = [], pos = 0, offs = [];
+  var add = function(x){ if (typeof x === "string") x = enc.encode(x); partes.push(x); pos += x.length; };
+  var W = 960, H = 540, n = jpgs.length, tot = 3 + 3 * n + 1;
+  add("%PDF-1.4\n%âãÏÓ\n");
+  offs[1] = pos; add("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  var kids = []; for (var i = 0; i < n; i++) kids.push((3 + 3 * i) + " 0 R");
+  offs[2] = pos; add("2 0 obj\n<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>\nendobj\n");
+  for (var p = 0; p < n; p++){
+    var o = 3 + 3 * p, cont = "q " + W + " 0 0 " + H + " 0 0 cm /Im0 Do Q";
+    offs[o] = pos; add(o + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + H + "] /Resources << /XObject << /Im0 " + (o + 2) + " 0 R >> >> /Contents " + (o + 1) + " 0 R >>\nendobj\n");
+    offs[o + 1] = pos; add((o + 1) + " 0 obj\n<< /Length " + cont.length + " >>\nstream\n" + cont + "\nendstream\nendobj\n");
+    offs[o + 2] = pos; add((o + 2) + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + PW + " /Height " + PH + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpgs[p].length + " >>\nstream\n");
+    add(jpgs[p]); add("\nendstream\nendobj\n");
+  }
+  var info = tot - 1;
+  offs[info] = pos; add(info + " 0 obj\n<< /Title (RMR - Reuniao de Resultados) /Producer (PPCP) >>\nendobj\n");
+  var xref = pos, s = "xref\n0 " + (tot) + "\n0000000000 65535 f \n";
+  for (var k = 1; k < tot; k++) s += String(offs[k]).padStart(10, "0") + " 00000 n \n";
+  add(s + "trailer\n<< /Size " + tot + " /Root 1 0 R /Info " + info + " 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+  return new Blob(partes, {type: "application/pdf"});
+}
+
+// ---- tela de progresso
+var tela = null;
+function mostrar(t, fim){
+  if (!tela){ tela = document.createElement("div"); tela.className = "rmr-tela"; tela.setAttribute("role", "status"); document.body.appendChild(tela); }
+  tela.innerHTML = '<div class="rmr-box"><b>RMR · PDF</b><span></span>' + (fim ? '<button type="button" class="rmr-ok">Fechar</button>' : '<i class="rmr-bar"></i>') + '</div>';
+  tela.querySelector("span").textContent = t;
+  var b = tela.querySelector(".rmr-ok"); if (b){ b.addEventListener("click", fechar); b.focus(); }
+}
+function fechar(){ if (tela){ tela.remove(); tela = null; } }
+
+function carregaImg(src){ return new Promise(function(ok){ if (!src) return ok(null); var i = new Image(); i.onload = function(){ ok(i); }; i.onerror = function(){ ok(null); }; i.src = src; }); }
+function z2(n){ return (n < 10 ? "0" : "") + n; }
+var MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+
+var rodando = false;
+function gerar(){
+  if (rodando) return; rodando = true;
+  var abaAntes = (document.querySelector('nav.abas button[data-aba][aria-selected="true"]') || {}).dataset;
+  abaAntes = abaAntes ? abaAntes.aba : null;
+  var yAntes = window.scrollY, f = null;
+  var dados = ($("q-atual") && $("q-atual").textContent.trim()) || "";
+  var m = dados.match(/(\d{2})\/(\d{2})\/(\d{4})/), hoje = new Date();
+  var info = {dados: dados, mes: m ? MESES[+m[2] - 1] + "/" + m[3] : MESES[hoje.getMonth()] + "/" + hoje.getFullYear(),
+              agora: z2(hoje.getDate()) + "/" + z2(hoje.getMonth() + 1) + "/" + hoje.getFullYear() + " " + z2(hoje.getHours()) + ":" + z2(hoje.getMinutes()),
+              quem: window.__PPCP_LOGIN ? (window.__PPCP_LOGIN.n || window.__PPCP_LOGIN.u || "") : ""};
+  var lista = [], itens = ITENS.map(function(it){ var b = document.querySelector('nav.abas button[data-aba="' + it.aba + '"]'); return {n: it.n, t: it.t, aba: it.aba, resp: it.resp || "", fora: !b || b.hidden || b.classList.contains("lg-off")}; });
+  mostrar("Juntando os dados das abas…");
+  var cadeia = carregaImg((document.querySelector("header .ds-selo img") || {}).src).then(function(lg){ info.logo = lg; });
+  itens.forEach(function(it){
+    if (it.fora) return;
+    cadeia = cadeia.then(function(){
+      mostrar("Lendo " + it.n + " de 5: " + it.t + "…");
+      document.querySelector('nav.abas button[data-aba="' + it.aba + '"]').click();
+      return quadro().then(function(){ return espera(150); }).then(function(){ coletar(it).forEach(function(s){ lista.push({it: it, s: s}); }); });
+    });
+  });
+  var slides = [];
+  return cadeia.then(function(){
+    if (abaAntes){ var b = document.querySelector('nav.abas button[data-aba="' + abaAntes + '"]'); if (b) b.click(); }
+    window.scrollTo(0, yAntes);
+    if (!lista.length) throw new Error("nenhuma das 5 abas está liberada para este usuário");
+    f = moldura();
+    var d = f.contentDocument;
+    return (d.fonts && d.fonts.ready ? d.fonts.ready : Promise.resolve()).then(function(){ return espera(200); });
+  }).then(function(){
+    if (!f.contentWindow.htmlToImage) throw new Error("biblioteca de imagem não carregou (recarregue a página)");
+    // expande tabelas longas em vários slides
+    var plano = [];
+    lista.forEach(function(x){
+      if (x.s.tab) fatias(f, x.it.aba, x.s.tab).forEach(function(nos){ plano.push({it: x.it, nos: nos}); });
+      else plano.push({it: x.it, nos: x.s.nos});
+    });
+    var tot = plano.length + 1, c2 = Promise.resolve();
+    slides.push(capa(info, itens));
+    plano.forEach(function(p, i){
+      c2 = c2.then(function(){
+        mostrar("Montando página " + (i + 2) + " de " + tot + " (" + p.it.n + ". " + p.it.t + ")…");
+        return quadro().then(function(){ return foto(f, p.it.aba, p.nos); }).then(function(r){
+          var cv = canvasSlide();
+          moldar(cv, p.it, {logo: info.logo, mes: info.mes, dados: info.dados, pag: i + 2, tot: tot});
+          porNoSlide(cv, r); slides.push(cv);
+        });
+      });
+    });
+    return c2;
+  }).then(function(){
+    mostrar("Gerando o PDF…");
+    var js = [], c3 = Promise.resolve();
+    slides.forEach(function(cv){ c3 = c3.then(function(){ return jpeg(cv).then(function(j){ js.push(j); cv.width = cv.height = 1; }); }); });
+    return c3.then(function(){ return pdf(js); });
+  }).then(function(blob){
+    var nome = "RMR - " + (m ? m[1] + "-" + m[2] + "-" + m[3] : info.agora.slice(0, 10).replace(/\//g, "-")) + ".pdf";
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome;
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+    window.__rmrUltimo = blob;
+    mostrar("Pronto: " + nome + " (" + slides.length + " páginas) foi baixado.", true);
+    setTimeout(function(){ if (tela && tela.querySelector(".rmr-ok")) fechar(); }, 6000);
+  }).catch(function(e){
+    mostrar("Não consegui gerar o PDF: " + (e && e.message || e), true);
+    if (abaAntes){ var b = document.querySelector('nav.abas button[data-aba="' + abaAntes + '"]'); if (b && b.getAttribute("aria-selected") !== "true") b.click(); }
+  }).then(function(){ if (f) f.remove(); rodando = false; });
+}
+window.__rmrGerar = gerar;
+
+function botao(){
+  if ($("rmr-btn")) return;
+  var tema = $("tema"); if (!tema) return;
+  var b = document.createElement("button"); b.type = "button"; b.id = "rmr-btn"; b.className = "rmr-btn";
+  b.title = "Gerar o PDF da RMR (reunião de resultados): estoque ÷ kg, prazo médio, inflação, giro e estoque parado";
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg><span>RMR (PDF)</span>';
+  b.addEventListener("click", gerar);
+  tema.parentNode.insertBefore(b, tema);
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", botao); else botao();
 })();
 </script>
 </body>
